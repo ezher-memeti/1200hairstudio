@@ -1,4 +1,5 @@
 "use client";
+import CalendarIntegration from "@/components/admin/integrations/CalendarIntegration";
 import { isPushId } from "@/lib/push/preferences";
 import { getZurichDateKeyFromIso } from "@/lib/appointments/date-utils";
 import { weekdayLabel } from "@/i18n/format";
@@ -918,6 +919,8 @@ export default function AdminAppointmentsView({
         </div>
       </div>
 
+      <CalendarIntegration compact />
+
       {createFeedback && !isCreateOpen ? (
         <div className="border border-border bg-surface px-5 py-4">
           <p className="font-admin-primary text-sm text-foreground-secondary">{uiText(createFeedback)}</p>
@@ -1415,6 +1418,7 @@ export default function AdminAppointmentsView({
               {receiptFeedback ? <p className="mt-3 font-admin-primary text-sm text-foreground-secondary">{uiText(receiptFeedback)}</p> : null}
             </div>
 
+            <div className="mt-6"><CalendarIntegration compact appointmentId={selectedDetail.id} /></div>
             {notificationHistory ? <p role="status" className="mt-6 text-sm text-accent">{history("readOnly")}</p> : <>
             <div className="mt-6 space-y-3">
               <label className="block">

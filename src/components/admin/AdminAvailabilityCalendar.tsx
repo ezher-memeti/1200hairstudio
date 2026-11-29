@@ -1,4 +1,5 @@
 "use client";
+import CalendarIntegration from "@/components/admin/integrations/CalendarIntegration";
 import { isPastCalendarDate } from "@/lib/calendar/date-policy";
 import { useCalendarToday } from "@/components/admin/hooks/useCalendarToday";
 import { weekdayLabels, monthLabel } from "@/i18n/format";
@@ -429,6 +430,8 @@ export default function AdminAvailabilityCalendar({
             {ui("m515c1c81cc64")}</p>
         </div>
       </div>
+
+      <CalendarIntegration compact />
 
       {loadError ? (
         <div className="border border-border bg-surface px-5 py-5">

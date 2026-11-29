@@ -1,4 +1,4 @@
-export type NotificationKind = "customer_registered" | "appointment_confirmed" | "appointment_completed";
+export type NotificationKind = "customer_registered" | "appointment_confirmed" | "appointment_completed" | "calendar_integration_issue";
 export type AdminNotification = {
   id: string;
   kind: NotificationKind;

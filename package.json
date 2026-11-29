@@ -27,7 +27,9 @@
     "test:analytics": "node scripts/test-analytics.cjs",
     "test:admin-push": "node scripts/test-admin-push.cjs",
     "test:admin-notifications": "node scripts/test-admin-notifications.cjs",
-    "test:auth-forms": "node scripts/test-auth-form-validation.cjs"
+    "test:auth-forms": "node scripts/test-auth-form-validation.cjs",
+    "test:google-calendar": "node scripts/test-google-calendar.cjs && node scripts/test-google-calendar-oauth.cjs",
+    "test:google-calendar-db": "node scripts/test-google-calendar-db.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
