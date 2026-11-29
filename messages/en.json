@@ -517,7 +517,7 @@
     "m84c29015de33": "Username",
     "maaa8866ec21f": "@username (Optional)",
     "m5e65b6501a49": "Leave a Review",
-    "mb7650cd33dd0": "Configure the direct Google review-writing action.",
+    "mb7650cd33dd0": "Set a direct Google review submission link. Leave empty to use the verified studio link; no API key is needed.",
     "mee602670dca5": "Leave a Review enabled",
     "mfcc64511ae5f": "Leave-review URL",
     "me1fc8a9420cd": "Leave Review",
@@ -788,11 +788,6 @@
     "m90adbadf2d7c": "Swipe to explore",
     "m61c4d1cb41a7": "Signature services",
     "m6f6ddaf9b611": "1200 Barbershop studio location",
-    "m241c02fb17f3": "— Open the complete original review on Google Maps (opens in a new tab).",
-    "mab027155bc89": "Google reviews",
-    "m49b4886849ca": "Client reviews. Focus or swipe to browse; select review text to read the full original.",
-    "m80f1e06ab855": "By relevance",
-    "m11433b701701": "View all reviews",
     "mcf01481f626d": "Privacy",
     "m1d331708b8d6": "1200 Hairstudio home",
     "ma9a96ec01949": "Primary",
@@ -1190,7 +1185,6 @@
     "m2e90cd9557f2": "Enter a valid phone number.",
     "m8c1e69e9d29c": "Instagram URL is required when Instagram is enabled.",
     "mf5ececcdaa31": "Instagram CTA label is required when Instagram is enabled.",
-    "m53ed673d169c": "Leave-review URL is required when Leave a Review is enabled.",
     "m1beef329086c": "Leave Review CTA label is required when Leave a Review is enabled.",
     "mb0ca5575c894": "Contact section settings saved.",
     "m2536e29f82a8": "Unable to save contact settings.",
@@ -1542,7 +1536,9 @@
     "m694f71046af7": "Invalid content language.",
     "m21d0332379ec": "This field and subsequent fields could not be saved.",
     "mdb7bfc91720b": "Content could not be loaded. No later fields were saved.",
-    "authFormUnavailable": "Unable to process your request right now. Please try again."
+    "authFormUnavailable": "Unable to process your request right now. Please try again.",
+    "reviewLinkValidation": "Use a direct Google review submission link.",
+    "customerCalendarDeleteBusy": "Calendar synchronization is stopping. Please try deleting your account again shortly."
   },
   "communication": {
     "reserved": "{count, plural, one {# appointment reserved} other {# appointments reserved}}",
@@ -1556,9 +1552,7 @@
     "editorNote": "Original content stays unchanged. Empty translations fall back to the original.",
     "save": "Save",
     "saved": "Saved.",
-    "saveError": "Not saved. Refresh and try again.",
-    "stars": "{rating} out of 5 stars",
-    "reviewProfile": "{author}, Google Maps profile (opens in a new tab)"
+    "saveError": "Not saved. Refresh and try again."
   },
   "validation": {
     "minimumNotice": "Bookings require at least {hours, plural, one {# hour} other {# hours}} notice.",
@@ -2143,10 +2137,6 @@
     "reference": "Booking reference",
     "result": "Result",
     "appleHeading": "Apple Calendar",
-    "appleBody": "Apple Calendar reads the dedicated calendar through your Google account. The website cannot verify your device setup or refresh timing.",
-    "appleSteps": "iPhone/iPad: Settings → Apps → Calendar → Calendar Accounts (or Calendar → Accounts on older versions) → Add Account → Google. Sign in with the connected studio account and enable Calendars. Open Calendar → Calendars and enable “1200 HAIRSTUDIO — Appointments”.",
-    "macSteps": "Mac: Calendar → Add Account → Google (or System Settings → Internet Accounts). Enable Calendars, then select the dedicated calendar in the Calendar sidebar.",
-    "appleTrouble": "If the secondary calendar is missing, check the same Google account is selected, enable it in Google’s calendar sync settings, then reopen Calendar. Apple/Google control refresh timing; changes may not appear immediately.",
     "oneWay": "Manage appointments only in the studio dashboard. External changes do not update bookings and may be restored during reconciliation.",
     "appleSupport": "Apple setup instructions",
     "googleSupport": "Google calendar sync settings",
@@ -2193,6 +2183,158 @@
     "appointment": "Google Calendar synchronization",
     "privacy": "Events are private and busy. No invitations are sent.",
     "nonproduction": "Isolated nonproduction integration. Only explicitly allowlisted synthetic appointment IDs may be processed.",
-    "connectionHelp": "Complete authorization in the same signed-in browser. If the installed app opens Safari, sign in to the admin dashboard in Safari and start the connection there, then return here and refresh the status."
+    "connectionHelp": "Complete authorization in the same signed-in browser. If the installed app opens Safari, sign in to the admin dashboard in Safari and start the connection there, then return here and refresh the status.",
+    "appleGuide": {
+      "intro": "View the studio calendar in Apple Calendar through your connected Google account.",
+      "toggle": "Apple Calendar setup guide",
+      "device": "Choose your device",
+      "deviceLimit": "The website cannot verify your Apple Calendar device configuration or refresh timing.",
+      "troubleHeading": "Calendar not appearing?",
+      "trouble": {
+        "account": "Check that you are signed in to the same Google account connected here.",
+        "sync": "Enable the dedicated calendar in Google Calendar’s synchronization settings.",
+        "refresh": "Refresh or reopen Apple Calendar after changing these settings.",
+        "timing": "Apple and Google control refresh timing; changes may take a little time to appear."
+      },
+      "ios": {
+        "label": "iPhone / iPad",
+        "steps": {
+          "accounts": {
+            "title": "Open Calendar accounts",
+            "body": "Settings → Apps → Calendar → Calendar Accounts. On older iOS versions: Settings → Calendar → Accounts."
+          },
+          "google": {
+            "title": "Add your Google account",
+            "body": "Choose Add Account → Google and sign in with the connected studio account."
+          },
+          "enable": {
+            "title": "Enable Calendars",
+            "body": "Turn on Calendars for this Google account."
+          },
+          "select": {
+            "title": "Select the studio calendar",
+            "body": "Open Apple Calendar → Calendars and select “1200 HAIRSTUDIO — Appointments”."
+          }
+        }
+      },
+      "mac": {
+        "label": "Mac",
+        "steps": {
+          "accounts": {
+            "title": "Add your Google account",
+            "body": "System Settings → Internet Accounts → Add Account → Google, or Calendar → Add Account. Sign in with the connected studio account."
+          },
+          "enable": {
+            "title": "Enable Calendars",
+            "body": "Turn on Calendars for the Google account in Internet Accounts."
+          },
+          "select": {
+            "title": "Select the studio calendar",
+            "body": "Open Calendar and select “1200 HAIRSTUDIO — Appointments” in the sidebar."
+          }
+        }
+      }
+    }
+  },
+  "reviewCta": {
+    "heading": "Your experience matters.",
+    "description": "Enjoyed your visit to 1200 Hairstudio? Share your experience on Google.",
+    "button": "Add a review",
+    "accessibleLabel": "Write a Google review for 1200 Hairstudio (opens in a new tab)"
+  },
+  "customerCalendar": {
+    "heading": "Calendar Integration",
+    "intro": "Connect once to keep your appointments in your personal calendar. Setup is optional.",
+    "google": "Google Calendar",
+    "apple": "Apple Calendar",
+    "reminderLabel": "Calendar alert",
+    "reminders": {
+      "0": "Disabled",
+      "60": "1 hour before",
+      "120": "2 hours before",
+      "720": "12 hours before",
+      "1440": "1 day before",
+      "2880": "2 days before"
+    },
+    "syncDelayed": "Synchronization is delayed. Your bookings are safe; please try refreshing the connection status later.",
+    "googleReady": "Connected — appointments synchronize automatically",
+    "connecting": "Connection in progress",
+    "reconnectRequired": "Please reconnect your Google account",
+    "paused": "Synchronization is paused by the studio or account settings.",
+    "notConnected": "Not connected",
+    "googleConsent": "Google will ask you to select and authorize an account. Only a dedicated studio calendar is managed.",
+    "appleConsent": "Apple Calendar requires you to confirm a private subscription. No Apple account password is needed here.",
+    "connectGoogle": "Connect Google Calendar",
+    "connectApple": "Connect Apple Calendar",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "resume": "Resume synchronization",
+    "replace": "Create replacement calendar",
+    "subscriptionReady": "Subscription ready — confirm it in Apple Calendar",
+    "openSubscription": "Open in Apple Calendar",
+    "rotate": "Replace private link",
+    "revoke": "Revoke subscription",
+    "privateUrl": "Private HTTPS subscription URL",
+    "copy": "Copy private URL",
+    "copied": "Copied",
+    "privateWarning": "Keep this link private. Anyone with it can read your calendar feed.",
+    "copyUnavailable": "Copy is unavailable. Select and copy the private URL above.",
+    "appleSetup": "Apple Calendar setup guide",
+    "appleStep1": "Choose Connect Apple Calendar, then confirm the subscription when Apple Calendar opens. If it does not open, use Open in Apple Calendar.",
+    "appleStep2": "On iPhone or iPad you can also add the HTTPS URL in Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar.",
+    "appleStep3": "On Mac, use Calendar → File → New Calendar Subscription and paste the HTTPS URL. Use a subscription, not a one-time file import.",
+    "appleTiming": "Apple controls refresh timing and may ignore feed alerts. We cannot verify installation, calendar permissions or device notifications. If you already show the connected Google calendar in Apple Calendar, a second subscription can duplicate events.",
+    "disconnectInfo": "Disconnecting or deleting your account stops future synchronization; existing Google calendar events remain. Remove the dedicated calendar in Google Calendar if you no longer need it. Revoked Apple subscriptions may retain cached events until refreshed or removed on your device.",
+    "pwaInfo": "If Google authorization opens Safari from the installed app, sign in and start the connection in that same browser, then return and refresh.",
+    "refresh": "Refresh status",
+    "confirmTitle": "Confirm calendar change",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "replaceHelp": "Check Google Calendar for an existing 1200 HAIRSTUDIO calendar first. A replacement leaves old events intact and may create another calendar. If you need to recover the existing calendar, contact the studio.",
+    "rotateHelp": "Replace your private link? The old link stops working. Subscribe again with the new link and remove the old subscription on your device.",
+    "revokeHelp": "Revoke this private subscription? The link will stop working. Cached appointments may remain until the device refreshes or you remove the subscription.",
+    "bookingHint": "Your appointment will be added to your connected calendar automatically.",
+    "appleBookingHint": "Your appointment is available in your private calendar subscription. Apple Calendar will show it after the subscription is confirmed and refreshed.",
+    "connectHint": "Connect your calendar",
+    "eventDescription": "Your appointment at 1200 Hairstudio. Manage bookings through your customer dashboard.",
+    "admin": {
+      "heading": "Customer Calendar Integration",
+      "intro": "Optional personal calendars for verified registered customers. This is separate from the studio’s own calendar.",
+      "configuration": "Customer Calendar is disabled or not configured on this server.",
+      "enabled": "Enable customer calendar integration",
+      "googleEnabled": "Enable Google Calendar",
+      "appleEnabled": "Enable Apple Calendar subscriptions",
+      "reminder": "Calendar alert timing",
+      "independent": "Calendar alerts are independent of appointment email reminders. Device clients and permissions control whether alerts appear.",
+      "save": "Save customer calendar settings",
+      "saved": "Customer calendar settings updated.",
+      "diagnostics": "Synchronization diagnostics",
+      "googleCount": "Connected Google customers",
+      "appleCount": "Active private Apple subscriptions (device setup unverified)",
+      "pending": "Pending synchronization jobs",
+      "failed": "Failed synchronization jobs",
+      "retry": "Retry failed synchronization"
+    },
+    "errors": {
+      "connected": "Your calendar is connected. Upcoming appointments are queued automatically.",
+      "authorization": "Google could not authorize this connection. Please reconnect.",
+      "invalid_state": "This authorization link is invalid or expired. Start again from your account.",
+      "wrong_account": "Choose the same Google account you originally connected. Your existing connection was not replaced.",
+      "missing_refresh_token": "Google did not grant persistent access. Start the connection again and confirm access.",
+      "stale_connection": "A newer connection attempt exists. Refresh the page and use the latest attempt.",
+      "disabled": "Customer calendars are currently unavailable. Existing bookings are unaffected.",
+      "forbidden": "A verified registered customer account is required. Please sign in again.",
+      "unauthenticated": "Please sign in to manage your calendar.",
+      "provisioning_unknown": "Calendar setup needs checking. Check for an existing studio calendar before creating a replacement.",
+      "calendar_missing": "The connected calendar is unavailable. Reconnect or check it before confirming a replacement.",
+      "ownership_conflict": "This calendar could not be verified. Contact the studio before trying a replacement.",
+      "configuration": "Calendar connection is temporarily unavailable. Please try again later.",
+      "storage": "Your calendar change could not be saved. Please try again.",
+      "rate_limited": "Too many attempts. Please wait before trying again.",
+      "draining": "Synchronization is stopping safely. Please try this action again shortly.",
+      "not_connected": "Connect a calendar first.",
+      "unavailable": "Calendar status is temporarily unavailable. Your booking is unaffected.",
+      "rotate_required": "Replace the private subscription link to retrieve a new URL. Confirm before continuing."
+    }
   }
 }

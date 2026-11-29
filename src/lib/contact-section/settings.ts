@@ -1,3 +1,4 @@
+import { reviewUrl } from "@/lib/reviews/link";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 import { getBusinessSettings } from "@/lib/admin/runtime-settings";
@@ -35,7 +36,7 @@ export function normalizeContactSectionSettings(row: ContactSectionSettingsRow |
     instagramUsername: text(row.instagram_username),
     instagramUrl: text(row.instagram_url),
     googleReviewsEnabled: row.google_reviews_enabled ?? false,
-    googleLeaveReviewUrl: text(row.google_leave_review_url),
+    googleLeaveReviewUrl: reviewUrl(text(row.google_leave_review_url)),
     callCtaLabel: text(row.call_cta_label),
     instagramCtaLabel: text(row.instagram_cta_label),
     leaveReviewCtaLabel: text(row.leave_review_cta_label),

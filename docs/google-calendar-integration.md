@@ -1,5 +1,7 @@
 # Google Calendar → Apple Calendar integration
 
+> Existing working production installation: for the Settings page relocation, apply **only** `202611290002_calendar_settings_route.sql` and follow [the incremental rollout guide](google-calendar-settings-relocation.md). Do not rerun the original migration, reconnect the account or change the scheduler.
+
 ## Implementation and safety boundary
 
 Optional one-way synchronization: Supabase appointments → durable SQL queue → protected Next.js worker → **1200 HAIRSTUDIO — Appointments**, a dedicated secondary Google calendar. Apple Calendar displays that same calendar through the owner's Google account. There is no Apple OAuth, CalDAV, inbound webhook or appointment mutation from calendar data. Gmail and event-driven admin push are unchanged.
@@ -13,7 +15,7 @@ Optional one-way synchronization: Supabase appointments → durable SQL queue �
 - `src/lib/google-calendar/{config,crypto,events,provider,store,worker,http,oauth,api,types}.ts`: server-only configuration, AES-GCM credentials, minimized event data, official Google SDK/automatic refresh, scoped storage, reconciliation, admin CSRF checks and OAuth.
 - `/api/admin/integrations/google-calendar/{connect,callback,status,settings,disconnect,sync,retry,recover,replace}`: authenticated admin APIs. Connect/callback use OAuth state/PKCE; mutations require same-origin JSON plus `x-calendar-admin: 1`.
 - `/api/internal/jobs/google-calendar-sync`: HMAC-authenticated worker, max duration 60 seconds. Machine endpoint does not use browser sessions. All other admin authorization is preserved.
-- `CalendarIntegration.tsx`, protected Site Settings → Integrations page/nav, calendar toolbar and existing appointment details: status, last sync, queued/failed counts, settings, bounded recent activity, retry, external event link, confirmation dialogs and Apple instructions. English/Swiss German messages are in existing message files.
+- `CalendarIntegration.tsx`, protected Settings → Integrations page/nav, calendar toolbar and existing appointment details: status, last sync, queued/failed counts, settings, bounded recent activity, retry, external event link, confirmation dialogs and Apple instructions. English/Swiss German messages are in existing message files.
 - `src/lib/notifications/{types,server}.ts`: action-needed notification type and fixed authenticated settings destination. Does not generate push for ordinary successful synchronization.
 - `.env.example`, package test commands, `scripts/test-google-calendar*.{cjs,mjs}` and browser test: documentation and synthetic verification.
 
@@ -143,7 +145,7 @@ JS
 ```
 
 
-Connect from **Admin → Site Settings → Integrations** using the owner's intended Google account. Confirm the dedicated calendar appears, inspect privacy settings, then enable synchronization and Save. Initial OAuth does **not** enable synchronization. German is the default event language; customer-name inclusion is off. Opt-in names contain first name and last initial only; contact details, notes, payment information and invitations are excluded. Event description includes service/status/booking reference and an authenticated admin deep link. Booking reference/appointment mapping are business identifiers: limit calendar sharing appropriately.
+Connect from **Admin → Settings → Integrations** using the owner's intended Google account. Confirm the dedicated calendar appears, inspect privacy settings, then enable synchronization and Save. Initial OAuth does **not** enable synchronization. German is the default event language; customer-name inclusion is off. Opt-in names contain first name and last initial only; contact details, notes, payment information and invitations are excluded. Event description includes service/status/booking reference and an authenticated admin deep link. Booking reference/appointment mapping are business identifiers: limit calendar sharing appropriately.
 
 Use **Refresh** to refresh status (no UI polling), **Sync now** to enqueue reconciliation, and **Retry failed**/individual retry for failures. A connected account with disabled sync is Paused. Counts and bounded activity remain visible; failed/pending work never displays as up-to-date. Appointment details show status/last sync/open in Google/retry, using the existing modal/deep-link behavior. Calendar authorizations, missing calendar and repeated failures generate deduplicated action-needed admin inbox notices, not routine success pushes.
 
@@ -258,3 +260,8 @@ src/lib/notifications/types.ts
 supabase/google-calendar-scheduler.sql
 supabase/migrations/202611290001_google_calendar.sql
 ```
+
+
+## Existing production installation: page relocation
+
+The integration now lives at `/de/admin/settings/integrations` and `/en/admin/settings/integrations`. Old localized Site Settings URLs redirect with safe Calendar outcome messages. Existing installations must apply only `202611290002_calendar_settings_route.sql` before deploying this relocation. **Do not rerun the original migration, reconnect, or change the scheduler.** See [the incremental rollout guide](google-calendar-settings-relocation.md).

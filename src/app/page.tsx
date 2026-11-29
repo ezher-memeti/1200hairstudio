@@ -5,7 +5,8 @@ import { getSiteUrl } from "@/lib/auth/url";
 import { businessStructuredData, serializeJsonLd } from "@/lib/seo/business";
 import { getBusinessHours } from "@/lib/public/business-hours";
 import { Suspense } from "react";
-import GoogleReviewsSection, { GoogleReviewsPlaceholder } from "@/components/home/GoogleReviewsSection";
+import ReviewCallToAction from "@/components/home/ReviewCallToAction";
+import { reviewUrl } from "@/lib/reviews/link";
 import BookingSection from "@/components/home/BookingSection";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -15,7 +16,7 @@ import SelectedWork from "@/components/home/SelectedWork";
 import ServicesSection from "@/components/home/ServicesSection";
 import ScrollVideoSection from "@/components/home/ScrollVideoSection";
 import SectionTwo from "@/components/home/SectionTwo";
-import ContactSectionLoader from "@/components/home/ContactSectionLoader";
+import ContactSection from "@/components/home/ContactSection";
 import VisitStudio from "@/components/home/VisitStudio";
 import { AnnouncementModalLoader, BookingAnnouncementLoader } from "@/components/announcements/AnnouncementLoaders";
 import { getHomepageContent } from "@/lib/homepage-content";
@@ -38,9 +39,7 @@ export default async function Home() {
       <main>
         <ScrollVideoSection>
           <Hero content={content} />
-          <Suspense fallback={<GoogleReviewsPlaceholder />}>
-            <GoogleReviewsSection />
-          </Suspense>
+          {contactSettings?.isEnabled && contactSettings.googleReviewsEnabled && <ReviewCallToAction href={reviewUrl(contactSettings.googleLeaveReviewUrl)} label={contactSettings.leaveReviewCtaLabel} />}
           <SectionTwo content={content} />
         </ScrollVideoSection>
 
@@ -59,9 +58,7 @@ export default async function Home() {
         <MeetTheBarber content={content} />
 
         {contactSettings && (
-          <Suspense fallback={null}>
-            <ContactSectionLoader settings={contactSettings} />
-          </Suspense>
+          <ContactSection settings={contactSettings} />
         )}
 
         <VisitStudio

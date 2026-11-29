@@ -73,7 +73,7 @@ async function test(name, run) { await run(); passed++; console.log('PASS ' + na
     } finally { console.error = original; }
   });
   await test('Application/worker have no debug consoles or debugger statements; operational errors are sanitized', () => {
-    const alreadySafe = new Set(['src/lib/google-reviews/server.ts', 'src/app/api/webhooks/whatsapp/route.ts', 'src/app/api/admin/whatsapp/test/route.ts']);
+    const alreadySafe = new Set(['src/app/api/webhooks/whatsapp/route.ts', 'src/app/api/admin/whatsapp/test/route.ts']);
     let logs = 0;
     function scan(dir) {
       for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {

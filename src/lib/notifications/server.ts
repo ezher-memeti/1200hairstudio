@@ -44,7 +44,7 @@ async function mutationBody(request: Request) {
   return body as Record<string, unknown>;
 }
 export async function resolveNotificationTarget(db: ReturnType<typeof createAdminClient>, row: AdminNotification) {
-  if (row.kind === "calendar_integration_issue") return { href: "/admin/site-settings/integrations", missing: false };
+  if (row.kind === "calendar_integration_issue") return { href: "/admin/settings/integrations", missing: false };
   const fallback = row.kind === "customer_registered" ? "/admin/customers" : "/admin/appointments";
   if (!isPushId(row.entity_id)) return { href: fallback, missing: true };
   if (row.kind === "customer_registered") {

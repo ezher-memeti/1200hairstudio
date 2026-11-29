@@ -1,5 +1,6 @@
 "use server";
 
+import { configuredReviewUrl } from "@/lib/reviews/link";
 import { safeLogDetails } from "@/lib/logging";
 import { isLocale, type Locale } from "@/i18n/config";
 import { revalidatePath } from "next/cache";
@@ -51,7 +52,7 @@ export async function saveContactSectionSettings(input: ContactSectionSettings, 
     };
     if (settings.instagramEnabled && !settings.instagramUrl) throw new Error("Instagram URL is required when Instagram is enabled.");
     if (settings.instagramEnabled && !(locale === "de" ? german.instagramCtaLabel : settings.instagramCtaLabel)) throw new Error("Instagram CTA label is required when Instagram is enabled.");
-    if (settings.googleReviewsEnabled && !settings.googleLeaveReviewUrl) throw new Error("Leave-review URL is required when Leave a Review is enabled.");
+    if (settings.googleLeaveReviewUrl && !configuredReviewUrl(settings.googleLeaveReviewUrl)) throw new Error("Use a direct Google review submission link.");
     if (settings.googleReviewsEnabled && !(locale === "de" ? german.leaveReviewCtaLabel : settings.leaveReviewCtaLabel)) throw new Error("Leave Review CTA label is required when Leave a Review is enabled.");
     await persistContactSectionSettings(settings, locale);
     revalidatePath("/");

@@ -517,7 +517,7 @@
     "m84c29015de33": "Benutzername",
     "maaa8866ec21f": "@benutzername (optional)",
     "m5e65b6501a49": "Bewertung schreiben",
-    "mb7650cd33dd0": "Den direkten Link zur Google-Bewertung konfigurieren.",
+    "mb7650cd33dd0": "Direkten Google-Bewertungslink festlegen. Leer lassen, um den bestätigten Studio-Link zu verwenden; kein API-Schlüssel nötig.",
     "mee602670dca5": "Bewertungsaktion aktiviert",
     "mfcc64511ae5f": "Bewertungs-URL",
     "me1fc8a9420cd": "Bewertung schreiben",
@@ -788,11 +788,6 @@
     "m90adbadf2d7c": "Zum Entdecken wischen",
     "m61c4d1cb41a7": "Unsere Dienstleistungen",
     "m6f6ddaf9b611": "Standort von 1200 Barbershop",
-    "m241c02fb17f3": "— Vollständige Originalbewertung auf Google Maps öffnen (in einem neuen Tab).",
-    "mab027155bc89": "Google-Bewertungen",
-    "m49b4886849ca": "Kundenbewertungen. Zum Durchsehen fokussieren oder wischen. Bewertungstext auswählen, um das vollständige Original zu lesen.",
-    "m80f1e06ab855": "Nach Relevanz",
-    "m11433b701701": "Alle Bewertungen ansehen",
     "mcf01481f626d": "Datenschutz",
     "m1d331708b8d6": "1200 Hairstudio Startseite",
     "ma9a96ec01949": "Hauptnavigation",
@@ -1190,7 +1185,6 @@
     "m2e90cd9557f2": "Gib eine gültige Telefonnummer ein.",
     "m8c1e69e9d29c": "Bei aktiviertem Instagram ist eine Instagram-URL erforderlich.",
     "mf5ececcdaa31": "Bei aktiviertem Instagram ist eine Buttonbeschriftung erforderlich.",
-    "m53ed673d169c": "Bei aktivierter Bewertungsaktion ist eine Bewertungs-URL erforderlich.",
     "m1beef329086c": "Bei aktivierter Bewertungsaktion ist eine Buttonbeschriftung erforderlich.",
     "mb0ca5575c894": "Kontaktbereich gespeichert.",
     "m2536e29f82a8": "Die Kontakteinstellungen konnten nicht gespeichert werden.",
@@ -1542,7 +1536,9 @@
     "m694f71046af7": "Ungültige Inhaltssprache.",
     "m21d0332379ec": "Dieses Feld und die folgenden Felder konnten nicht gespeichert werden.",
     "mdb7bfc91720b": "Der Inhalt konnte nicht geladen werden. Nachfolgende Felder wurden nicht gespeichert.",
-    "authFormUnavailable": "Deine Anfrage kann gerade nicht bearbeitet werden. Bitte versuche es erneut."
+    "authFormUnavailable": "Deine Anfrage kann gerade nicht bearbeitet werden. Bitte versuche es erneut.",
+    "reviewLinkValidation": "Verwende einen direkten Link zum Schreiben einer Google-Bewertung.",
+    "customerCalendarDeleteBusy": "Die Kalendersynchronisierung wird angehalten. Bitte versuche die Kontolöschung gleich erneut."
   },
   "communication": {
     "reserved": "{count, plural, one {# Termin reserviert} other {# Termine reserviert}}",
@@ -1556,9 +1552,7 @@
     "editorNote": "Originaltexte bleiben unverändert. Leere Übersetzungen verwenden den Originaltext.",
     "save": "Speichern",
     "saved": "Gespeichert.",
-    "saveError": "Nicht gespeichert. Bitte neu laden und erneut versuchen.",
-    "stars": "{rating} von 5 Sternen",
-    "reviewProfile": "{author}, Google-Maps-Profil (öffnet in einem neuen Tab)"
+    "saveError": "Nicht gespeichert. Bitte neu laden und erneut versuchen."
   },
   "validation": {
     "minimumNotice": "Buchungen benötigen mindestens {hours, plural, one {# Stunde} other {# Stunden}} Vorlauf.",
@@ -2143,10 +2137,6 @@
     "reference": "Buchungsreferenz",
     "result": "Ergebnis",
     "appleHeading": "Apple Kalender",
-    "appleBody": "Apple Kalender liest den eigenen Kalender über dein Google-Konto. Die Website kann die Einrichtung und Aktualisierung auf deinem Gerät nicht prüfen.",
-    "appleSteps": "iPhone/iPad: Einstellungen → Apps → Kalender → Kalenderaccounts (bei älteren Versionen Kalender → Accounts) → Account hinzufügen → Google. Melde dich mit dem verbundenen Studio-Konto an und aktiviere Kalender. Öffne Kalender → Kalender und aktiviere «1200 HAIRSTUDIO — Appointments».",
-    "macSteps": "Mac: Kalender → Account hinzufügen → Google (oder Systemeinstellungen → Internetaccounts). Aktiviere Kalender und wähle den eigenen Kalender in der Seitenleiste aus.",
-    "appleTrouble": "Fehlt der zusätzliche Kalender, prüfe das Google-Konto, aktiviere ihn in den Google-Synchronisierungseinstellungen und öffne Kalender erneut. Apple/Google bestimmen das Aktualisierungsintervall; Änderungen erscheinen eventuell verzögert.",
     "oneWay": "Verwalte Termine nur im Studio-Dashboard. Externe Änderungen aktualisieren Buchungen nicht und können beim Abgleich wiederhergestellt werden.",
     "appleSupport": "Einrichtung bei Apple",
     "googleSupport": "Google-Kalender synchronisieren",
@@ -2193,6 +2183,158 @@
     "appointment": "Google-Kalender-Synchronisierung",
     "privacy": "Einträge sind privat und als beschäftigt markiert. Es werden keine Einladungen versendet.",
     "nonproduction": "Isolierte Testintegration. Nur ausdrücklich freigegebene synthetische Termin-IDs dürfen verarbeitet werden.",
-    "connectionHelp": "Schliesse die Autorisierung im selben angemeldeten Browser ab. Öffnet die installierte App Safari, melde dich dort im Admin-Dashboard an und starte die Verbindung dort. Kehre anschliessend hierher zurück und aktualisiere den Status."
+    "connectionHelp": "Schliesse die Autorisierung im selben angemeldeten Browser ab. Öffnet die installierte App Safari, melde dich dort im Admin-Dashboard an und starte die Verbindung dort. Kehre anschliessend hierher zurück und aktualisiere den Status.",
+    "appleGuide": {
+      "intro": "Zeige den Studio-Kalender über dein verbundenes Google-Konto in Apple Kalender an.",
+      "toggle": "Einrichtungsanleitung für Apple Kalender",
+      "device": "Gerät auswählen",
+      "deviceLimit": "Die Website kann die Einrichtung von Apple Kalender auf deinem Gerät und den Aktualisierungszeitpunkt nicht prüfen.",
+      "troubleHeading": "Kalender wird nicht angezeigt?",
+      "trouble": {
+        "account": "Prüfe, ob du mit demselben Google-Konto angemeldet bist, das hier verbunden ist.",
+        "sync": "Aktiviere den eigenen Kalender in den Synchronisierungseinstellungen von Google Kalender.",
+        "refresh": "Aktualisiere oder öffne Apple Kalender nach den Änderungen erneut.",
+        "timing": "Apple und Google bestimmen das Aktualisierungsintervall. Änderungen erscheinen möglicherweise etwas später."
+      },
+      "ios": {
+        "label": "iPhone / iPad",
+        "steps": {
+          "accounts": {
+            "title": "Kalenderaccounts öffnen",
+            "body": "Einstellungen → Apps → Kalender → Kalenderaccounts. Bei älteren iOS-Versionen: Einstellungen → Kalender → Accounts."
+          },
+          "google": {
+            "title": "Google-Konto hinzufügen",
+            "body": "Wähle Account hinzufügen → Google und melde dich mit dem verbundenen Studio-Konto an."
+          },
+          "enable": {
+            "title": "Kalender aktivieren",
+            "body": "Aktiviere Kalender für dieses Google-Konto."
+          },
+          "select": {
+            "title": "Studio-Kalender auswählen",
+            "body": "Öffne Apple Kalender → Kalender und wähle «1200 HAIRSTUDIO — Appointments» aus."
+          }
+        }
+      },
+      "mac": {
+        "label": "Mac",
+        "steps": {
+          "accounts": {
+            "title": "Google-Konto hinzufügen",
+            "body": "Systemeinstellungen → Internetaccounts → Account hinzufügen → Google oder Kalender → Account hinzufügen. Melde dich mit dem verbundenen Studio-Konto an."
+          },
+          "enable": {
+            "title": "Kalender aktivieren",
+            "body": "Aktiviere Kalender für das Google-Konto unter Internetaccounts."
+          },
+          "select": {
+            "title": "Studio-Kalender auswählen",
+            "body": "Öffne Kalender und wähle «1200 HAIRSTUDIO — Appointments» in der Seitenleiste aus."
+          }
+        }
+      }
+    }
+  },
+  "reviewCta": {
+    "heading": "Dein Erlebnis zählt.",
+    "description": "Hat dir dein Besuch bei 1200 Hairstudio gefallen? Teile dein Erlebnis auf Google.",
+    "button": "Bewertung schreiben",
+    "accessibleLabel": "Google-Bewertung für 1200 Hairstudio schreiben (öffnet in einem neuen Tab)"
+  },
+  "customerCalendar": {
+    "heading": "Kalenderintegration",
+    "intro": "Verbinde deinen Kalender einmalig, damit deine Termine automatisch erscheinen. Die Einrichtung ist freiwillig.",
+    "google": "Google Kalender",
+    "apple": "Apple Kalender",
+    "reminderLabel": "Kalendererinnerung",
+    "reminders": {
+      "0": "Deaktiviert",
+      "60": "1 Stunde vorher",
+      "120": "2 Stunden vorher",
+      "720": "12 Stunden vorher",
+      "1440": "1 Tag vorher",
+      "2880": "2 Tage vorher"
+    },
+    "syncDelayed": "Die Synchronisierung verzögert sich. Deine Buchungen sind sicher. Aktualisiere den Verbindungsstatus später erneut.",
+    "googleReady": "Verbunden — Termine werden automatisch synchronisiert",
+    "connecting": "Verbindung wird eingerichtet",
+    "reconnectRequired": "Bitte verbinde dein Google-Konto erneut",
+    "paused": "Die Synchronisierung ist durch das Studio oder die Kontoeinstellungen pausiert.",
+    "notConnected": "Nicht verbunden",
+    "googleConsent": "Google fordert dich auf, ein Konto auszuwählen und die Verbindung zu erlauben. Es wird nur ein eigener Studio-Kalender verwaltet.",
+    "appleConsent": "Bestätige das private Abonnement in Apple Kalender. Dein Apple-Passwort wird hier nicht benötigt.",
+    "connectGoogle": "Google Kalender verbinden",
+    "connectApple": "Apple Kalender verbinden",
+    "reconnect": "Erneut verbinden",
+    "disconnect": "Verbindung trennen",
+    "resume": "Synchronisierung fortsetzen",
+    "replace": "Ersatzkalender erstellen",
+    "subscriptionReady": "Abonnement bereit — bitte in Apple Kalender bestätigen",
+    "openSubscription": "In Apple Kalender öffnen",
+    "rotate": "Privaten Link ersetzen",
+    "revoke": "Abonnement widerrufen",
+    "privateUrl": "Private HTTPS-Abonnement-URL",
+    "copy": "Private URL kopieren",
+    "copied": "Kopiert",
+    "privateWarning": "Halte diesen Link geheim. Wer ihn kennt, kann deinen Kalender-Feed lesen.",
+    "copyUnavailable": "Kopieren ist nicht verfügbar. Markiere und kopiere die private URL oben.",
+    "appleSetup": "Einrichtungsanleitung für Apple Kalender",
+    "appleStep1": "Wähle Apple Kalender verbinden und bestätige das Abonnement in Apple Kalender. Falls sich die App nicht öffnet, nutze In Apple Kalender öffnen.",
+    "appleStep2": "Auf iPhone und iPad kannst du die HTTPS-URL auch unter Einstellungen → Apps → Kalender → Kalenderaccounts → Account hinzufügen → Andere → Kalenderabo hinzufügen eintragen.",
+    "appleStep3": "Auf dem Mac: Kalender → Ablage → Neues Kalenderabonnement. Füge die HTTPS-URL ein. Verwende ein Abonnement statt eines einmaligen Dateiimports.",
+    "appleTiming": "Apple bestimmt das Aktualisierungsintervall und kann Feed-Erinnerungen ignorieren. Wir können die Einrichtung, Kalenderberechtigungen und Gerätebenachrichtigungen nicht prüfen. Wenn du den verbundenen Google-Kalender bereits in Apple Kalender anzeigst, kann ein zusätzliches Abonnement doppelte Einträge verursachen.",
+    "disconnectInfo": "Wenn du die Verbindung trennst oder dein Konto löschst, endet die künftige Synchronisierung. Bestehende Google-Kalendereinträge bleiben erhalten. Entferne den eigenen Kalender bei Bedarf in Google Kalender. Apple kann nach dem Widerruf zwischengespeicherte Termine bis zur Aktualisierung oder Entfernung des Abonnements anzeigen.",
+    "pwaInfo": "Öffnet die installierte App für die Google-Autorisierung Safari, melde dich dort an und starte die Verbindung im selben Browser. Kehre anschliessend zurück und aktualisiere den Status.",
+    "refresh": "Status aktualisieren",
+    "confirmTitle": "Kalenderänderung bestätigen",
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen",
+    "replaceHelp": "Prüfe zuerst in Google Kalender, ob bereits ein Kalender namens 1200 HAIRSTUDIO vorhanden ist. Ein Ersatz lässt alte Einträge bestehen und kann einen weiteren Kalender erstellen. Wende dich zur Wiederherstellung des bestehenden Kalenders an das Studio.",
+    "rotateHelp": "Privaten Link ersetzen? Der alte Link funktioniert danach nicht mehr. Abonniere den neuen Link und entferne das alte Abonnement auf deinem Gerät.",
+    "revokeHelp": "Privates Abonnement widerrufen? Der Link funktioniert danach nicht mehr. Zwischengespeicherte Termine können bis zur Aktualisierung oder Entfernung auf dem Gerät sichtbar bleiben.",
+    "bookingHint": "Dein Termin wird automatisch zu deinem verbundenen Kalender hinzugefügt.",
+    "appleBookingHint": "Dein Termin ist in deinem privaten Kalenderabonnement verfügbar. Apple Kalender zeigt ihn nach Bestätigung und Aktualisierung des Abonnements an.",
+    "connectHint": "Deinen Kalender verbinden",
+    "eventDescription": "Dein Termin bei 1200 Hairstudio. Verwalte Buchungen in deinem Kunden-Dashboard.",
+    "admin": {
+      "heading": "Kunden-Kalenderintegration",
+      "intro": "Freiwillige persönliche Kalender für verifizierte registrierte Kunden. Unabhängig vom eigenen Studio-Kalender.",
+      "configuration": "Die Kunden-Kalenderintegration ist auf diesem Server deaktiviert oder noch nicht konfiguriert.",
+      "enabled": "Kunden-Kalenderintegration aktivieren",
+      "googleEnabled": "Google Kalender aktivieren",
+      "appleEnabled": "Apple-Kalenderabonnements aktivieren",
+      "reminder": "Zeitpunkt der Kalendererinnerung",
+      "independent": "Kalendererinnerungen sind unabhängig von Termin-E-Mails. Ob Hinweise erscheinen, hängt von Kalender-App und Geräteberechtigungen ab.",
+      "save": "Kunden-Kalendereinstellungen speichern",
+      "saved": "Kunden-Kalendereinstellungen aktualisiert.",
+      "diagnostics": "Synchronisierungsdiagnose",
+      "googleCount": "Verbundene Google-Kunden",
+      "appleCount": "Aktive private Apple-Abonnements (Geräteeinrichtung ungeprüft)",
+      "pending": "Ausstehende Synchronisierungsaufgaben",
+      "failed": "Fehlgeschlagene Synchronisierungsaufgaben",
+      "retry": "Fehlgeschlagene Synchronisierungen erneut versuchen"
+    },
+    "errors": {
+      "connected": "Dein Kalender ist verbunden. Künftige Termine werden automatisch vorgemerkt.",
+      "authorization": "Google konnte die Verbindung nicht autorisieren. Bitte verbinde sie erneut.",
+      "invalid_state": "Diese Autorisierung ist ungültig oder abgelaufen. Starte sie erneut in deinem Konto.",
+      "wrong_account": "Wähle das ursprünglich verbundene Google-Konto. Deine bestehende Verbindung wurde nicht ersetzt.",
+      "missing_refresh_token": "Google hat keinen dauerhaften Zugriff gewährt. Starte die Verbindung erneut und bestätige den Zugriff.",
+      "stale_connection": "Es gibt einen neueren Verbindungsversuch. Aktualisiere die Seite und verwende den neuesten Versuch.",
+      "disabled": "Kundenkalender sind derzeit nicht verfügbar. Bestehende Buchungen sind nicht betroffen.",
+      "forbidden": "Ein verifiziertes registriertes Kundenkonto ist erforderlich. Bitte melde dich erneut an.",
+      "unauthenticated": "Melde dich an, um deinen Kalender zu verwalten.",
+      "provisioning_unknown": "Die Kalendereinrichtung muss geprüft werden. Prüfe vor einem Ersatz, ob der Studio-Kalender bereits existiert.",
+      "calendar_missing": "Der verbundene Kalender ist nicht verfügbar. Verbinde ihn erneut oder prüfe ihn vor dem Erstellen eines Ersatzes.",
+      "ownership_conflict": "Dieser Kalender konnte nicht geprüft werden. Wende dich vor einem Ersatz an das Studio.",
+      "configuration": "Die Kalenderverbindung ist vorübergehend nicht verfügbar. Bitte versuche es später erneut.",
+      "storage": "Deine Kalenderänderung konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      "rate_limited": "Zu viele Versuche. Bitte warte vor einem erneuten Versuch.",
+      "draining": "Die Synchronisierung wird sicher angehalten. Bitte versuche diese Aktion gleich erneut.",
+      "not_connected": "Verbinde zuerst einen Kalender.",
+      "unavailable": "Der Kalenderstatus ist vorübergehend nicht verfügbar. Deine Buchung ist nicht betroffen.",
+      "rotate_required": "Ersetze den privaten Abonnement-Link, um eine neue URL zu erhalten. Bestätige dies zuerst."
+    }
   }
 }

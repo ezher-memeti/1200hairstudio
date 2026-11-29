@@ -12,6 +12,7 @@ import { CALENDAR_SCOPE, configuration, digest } from "./config";
 import { encrypt, decrypt } from "./crypto";
 import { CalendarFailure, CalendarProvider, oauthClient } from "./provider";
 import { credentialFor, integrationFor, rpc, type CalendarDB } from "./store";
+import { calendarSettingsReturnPath, CALENDAR_SETTINGS_PATH } from "./routes";
 import { json, sameOrigin, requestOrigin } from "./http";
 import type { CalendarConfig } from "./config";
 import type { CalendarIntegration } from "./types";
@@ -53,14 +54,14 @@ export async function calendarConnect(request: Request) {
     const verifier = await client.generateCodeVerifierAsync();
     if (!verifier.codeChallenge) throw new Error("configuration");
     const db = createAdminClient();
-    await rpc(db, "gc_begin_oauth", { p_environment: config.environment, p_admin: user.id, p_session: await sessionHash(user.id), p_hash: digest(state), p_verifier: encrypt(verifier.codeVerifier, `state:${config.environment}:${digest(state)}`), p_return: `/${locale}/admin/site-settings/integrations` });
+    await rpc(db, "gc_begin_oauth", { p_environment: config.environment, p_admin: user.id, p_session: await sessionHash(user.id), p_hash: digest(state), p_verifier: encrypt(verifier.codeVerifier, `state:${config.environment}:${digest(state)}`), p_return: `/${locale}${CALENDAR_SETTINGS_PATH}` });
     const response = NextResponse.redirect(client.generateAuthUrl({ scope: [CALENDAR_SCOPE, "openid"], access_type: "offline", prompt: "consent select_account", include_granted_scopes: false, state, nonce: digest(state), code_challenge: verifier.codeChallenge, code_challenge_method: CodeChallengeMethod.S256 }));
     response.cookies.set(COOKIE, state, { httpOnly: true, secure: config.origin.startsWith("https:"), sameSite: "lax", path: "/api/admin/integrations/google-calendar/callback", maxAge: 600 });
     response.headers.set("Cache-Control", "private, no-store");return response;
   } catch { return json({ success: false, code: "connection_unavailable" }, 409); }
 }
 export async function calendarCallback(request: Request) {
-  let returnPath = "/de/admin/site-settings/integrations", config: CalendarConfig | null = null;
+  let returnPath = `/de${CALENDAR_SETTINGS_PATH}`, config: CalendarConfig | null = null;
   let db: CalendarDB | undefined, stateContext: { id: string; epoch: number } | undefined;
   const redirect = (code: string) => {
     const response = NextResponse.redirect(new URL(`${returnPath}?calendar=${encodeURIComponent(code)}`, config?.origin ?? "https://1200hairstudio.ch"));
@@ -74,8 +75,9 @@ export async function calendarCallback(request: Request) {
     if (!state || !cookie || !/^[A-Za-z0-9_-]{43}$/.test(state) || state.length !== cookie.length || !timingSafeEqual(Buffer.from(state), Buffer.from(cookie))) throw new Error("invalid_state");
     db = createAdminClient();
     const stored = await rpc<{ integration_id: string; encrypted_verifier: string; epoch: number; return_path: string } | null>(db, "gc_consume_oauth", { p_hash: digest(state), p_admin: user.id, p_session: await sessionHash(user.id), p_environment: config.environment });
-    if (!stored || !/^\/(en|de)\/admin\/site-settings\/integrations$/.test(stored.return_path)) throw new Error("invalid_state");
-    returnPath = stored.return_path;stateContext = { id: stored.integration_id, epoch: stored.epoch };
+    const destination = stored && calendarSettingsReturnPath(stored.return_path);
+    if (!stored || !destination) throw new Error("invalid_state");
+    returnPath = destination;stateContext = { id: stored.integration_id, epoch: stored.epoch };
     if (url.searchParams.has("error")) throw new Error("authorization");
     const code = url.searchParams.get("code");if (!code || code.length > 4096) throw new Error("invalid_state");
     const client = oauthClient(config);

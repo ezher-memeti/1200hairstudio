@@ -26,7 +26,7 @@ const rpc=async(db,name,a)=>{
 const client={generateCodeVerifierAsync:async()=>({codeVerifier:'synthetic-verifier',codeChallenge:'synthetic-challenge'}),generateAuthUrl:a=>{args=a;return'https://accounts.google.com/o/oauth2/v2/auth?state='+a.state;},getToken:async a=>{assert.equal(a.codeVerifier,'synthetic-verifier');return{tokens:tokenResult};},verifyIdToken:async a=>{assert.equal(a.audience,config.clientId);return{getPayload:()=>({sub:verifiedSub,nonce:verifiedNonce})};}};
 class Provider {async createCalendar(){created++;return'synthetic@group.calendar.google.com';}async validateCalendar(){return;}}
 const auth=loader({'@/lib/auth/customer':{getCurrentUserRole:async()=>({user,role})},'@/lib/supabase/admin':{createAdminClient:()=>({})},'@/lib/supabase/server':{createClient:async()=>({auth:{getSession:async()=>({data:{session:{user:{id},access_token:'header.'+Buffer.from(JSON.stringify({sub:id,session_id:session})).toString('base64url')+'.signature'}},error:null})}})},'next/headers':{cookies:async()=>({get:()=>({value:cookie})})},'./config':{configuration:()=>config,CALENDAR_SCOPE,digest},'./store':{rpc,integrationFor:async()=>integration,credentialFor:async()=>prior},'./provider':{...base('src/lib/google-calendar/provider.ts'),oauthClient:()=>client,CalendarProvider:Provider}})('src/lib/google-calendar/oauth.ts');
-const connect=()=>auth.calendarConnect(new Request(origin+pathRoot+'/connect?locale=en',{headers:{referer:origin+'/en/admin/site-settings/integrations'}}));
+const connect=()=>auth.calendarConnect(new Request(origin+pathRoot+'/connect?locale=en',{headers:{referer:origin+'/en/admin/settings/integrations'}}));
 const callback=()=>auth.calendarCallback(new Request(origin+pathRoot+'/callback?state='+encodeURIComponent(cookie)+'&code=synthetic-code'));
 const reset=async()=>{claimed=false;denyClaim=false;prior=null;verifiedSub='google-sub';const response=await connect();assert.equal(response.status,307);cookie=args.state;verifiedNonce=digest(cookie);tokenResult={refresh_token:'synthetic-refresh',id_token:'synthetic-id-token',scope:CALENDAR_SCOPE+' openid'};return response;};
 (async()=>{
@@ -34,7 +34,7 @@ const reset=async()=>{claimed=false;denyClaim=false;prior=null;verifiedSub='goog
  assert.equal((await auth.calendarConnect(new Request(origin+pathRoot+'/connect?locale=en',{headers:{referer:'https://evil.invalid'}}))).status,409);
  let response=await reset();const c=response.headers.get('set-cookie');for(const part of ['HttpOnly','Secure','SameSite=lax','Max-Age=600','Path='+pathRoot+'/callback'])assert.ok(c.toLowerCase().includes(part.toLowerCase()));
  assert.equal(args.access_type,'offline');assert.equal(args.prompt,'consent select_account');assert.deepEqual(args.scope,[CALENDAR_SCOPE,'openid']);assert.equal(args.code_challenge_method,'S256');assert.equal(args.include_granted_scopes,false);assert.notEqual(stored.encrypted_verifier,'synthetic-verifier');
- response=await callback();assert.ok(response.headers.get('location').endsWith('/en/admin/site-settings/integrations?calendar=connected'));assert.equal(saved,1);assert.equal(created,1);assert.ok(response.headers.get('set-cookie').includes('Max-Age=0'));
+ response=await callback();assert.ok(response.headers.get('location').endsWith('/en/admin/settings/integrations?calendar=connected'));assert.equal(saved,1);assert.equal(created,1);assert.ok(response.headers.get('set-cookie').includes('Max-Age=0'));
  response=await callback();assert.ok(response.headers.get('location').includes('calendar=invalid_state'));assert.equal(saved,1);
  await reset();cookie='invalid';response=await callback();assert.ok(response.headers.get('location').includes('calendar=invalid_state'));
  await reset();verifiedNonce='wrong';response=await callback();assert.ok(response.headers.get('location').includes('calendar=authorization'));
@@ -43,6 +43,10 @@ const reset=async()=>{claimed=false;denyClaim=false;prior=null;verifiedSub='goog
  await reset();integration.google_account_identifier='different-google-sub';integration.oauth_client_hash=digest(config.clientId);response=await callback();assert.ok(response.headers.get('location').includes('calendar=wrong_account'));assert.equal(saved,2);assert.equal(problems.at(-1).p_epoch,2);assert.equal(problems.at(-1).p_pause,true);
  await reset();response=await auth.calendarCallback(new Request(origin+pathRoot+'/callback?state='+cookie+'&error=access_denied'));assert.ok(response.headers.get('location').includes('calendar=authorization'));assert.equal(problems.at(-1).p_code,'authorization');assert.equal(problems.at(-1).p_epoch,2);assert.equal(saved,2);
  await reset();denyClaim=true;const count=created;response=await callback();assert.ok(response.headers.get('location').includes('calendar=provisioning_unknown'));assert.equal(created,count);
+ // A pre-deployment OAuth state returning to the legacy page normalizes to the new localized page.
+ await reset();stored.return_path='/de/admin/site-settings/integrations';integration.google_calendar_id='synthetic@group.calendar.google.com';response=await callback();assert.ok(response.headers.get('location').endsWith('/de/admin/settings/integrations?calendar=connected'));
+ await reset();stored.return_path='https://evil.invalid';response=await callback();assert.ok(response.headers.get('location').includes('calendar=invalid_state'));
+ denyClaim=true;
  // Interrupted provisioning cannot make another calendar. Recovery validates the known ID and marker through provider.
  await assert.rejects(auth.setupCalendar({},config,integration,new Provider()),e=>e.code==='provisioning_unknown');assert.equal(created,count);
  await auth.setupCalendar({},config,integration,new Provider(),'synthetic@group.calendar.google.com');assert.equal(created,count);

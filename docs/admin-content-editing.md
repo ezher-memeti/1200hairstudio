@@ -148,7 +148,7 @@ No schema, RLS, hosted settings, SMTP, booking or messaging changes are required
   persistence passed Chrome checks, including the expanded responsive widths.
 - TypeScript, ESLint and the standard production build passed. Three existing
   `no-img-element` warnings remain in admin image editors.
-- Existing suites passed: 18 localization groups, 16 Google Reviews tests,
+- Existing suites passed: 18 localization groups, the then-current Google Reviews tests (since replaced by direct-link CTA tests),
   18 WhatsApp tests, 21 webhook tests, receipt PDF and both Auth templates.
 - German dashboard/English content mobile and desktop editor screenshots were
   visually reviewed using synthetic data. No live writes, accounts, appointments,

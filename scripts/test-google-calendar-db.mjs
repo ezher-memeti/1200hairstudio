@@ -19,6 +19,15 @@ create table appointments(id uuid primary key,start_at timestamptz,end_at timest
 create table admin_notifications(id uuid primary key default gen_random_uuid(),admin_user_id uuid,kind text constraint admin_notifications_kind_check check(kind in ('customer_registered','appointment_confirmed','appointment_completed')),entity_id uuid);
 insert into services values('${svc}','Haircut','Haarschnitt');insert into customers values('${customer}','Synthetic Person');`);
 await db.exec(fs.readFileSync('supabase/migrations/202611290001_google_calendar.sql','utf8'));
+const grantsBefore=await one("select oid,proowner,proacl::text from pg_proc where oid='public.gc_begin_oauth(text,uuid,text,text,text,text)'::regprocedure");
+await db.exec(fs.readFileSync('supabase/migrations/202611290002_calendar_settings_route.sql','utf8'));
+assert.deepEqual(await one("select oid,proowner,proacl::text from pg_proc where oid='public.gc_begin_oauth(text,uuid,text,text,text,text)'::regprocedure"),grantsBefore);
+for(const [n,path] of ['/en/admin/settings/integrations','/de/admin/settings/integrations','/en/admin/site-settings/integrations','/de/admin/site-settings/integrations'].entries()) {
+ const admin='bbbbbbbb-bbbb-4bbb-8bbb-'+String(n).padStart(12,'0');await q("insert into profiles values($1,'admin')",[admin]);
+ await q('select gc_begin_oauth($1,$2,$3,$4,$5,$6)',['development:relocation-'+n,admin,'session','route-'+n,'synthetic-cipher',path]);
+}
+await assert.rejects(q('select gc_begin_oauth($1,$2,$3,$4,$5,$6)',['production',id,'session','unsafe','cipher','https://evil.invalid']),/forbidden/);
+
 assert.equal((await q("select relname from pg_class where relname like 'google_calendar_%' and relkind='r' and relrowsecurity")).length,5);
 for(const role of ['anon','authenticated']) {
  await db.exec(`set role ${role}`);
@@ -26,7 +35,7 @@ for(const role of ['anon','authenticated']) {
  await assert.rejects(q("select gc_claim('production')"),/permission denied/);
  await db.exec('reset role');
 }
-const begin=async(env,hash)=> (await one('select gc_begin_oauth($1,$2,$3,$4,$5,$6) i',[env,id,'session',hash,'encrypted-synthetic','/en/admin/site-settings/integrations'])).i;
+const begin=async(env,hash)=> (await one('select gc_begin_oauth($1,$2,$3,$4,$5,$6) i',[env,id,'session',hash,'encrypted-synthetic','/en/admin/settings/integrations'])).i;
 let integration=await begin('production','one');
 const iid=integration.id;
 const stamp=Math.floor(Date.now()/1000);assert.equal((await one("select gc_accept_wake('production',$1) v",[stamp])).v,true);assert.equal((await one("select gc_accept_wake('production',$1) v",[stamp])).v,false);assert.equal((await one("select gc_accept_wake('production',$1) v",[stamp-100])).v,false);
@@ -115,7 +124,7 @@ const notifications=(await one('select count(*)::int n from admin_notifications'
 for(let n=0;n<2;n++) await q("select gc_problem($1,'preview:synthetic','authorization',true)",[preview[0].id]);
 assert.equal((await one('select count(*)::int n from admin_notifications')).n,notifications);
 for(let n=0;n<2;n++) await q("select gc_problem($1,'production','authorization',true)",[iid]);
-assert.equal((await one('select count(*)::int n from admin_notifications')).n,notifications+1);
+assert.equal((await one('select count(*)::int n from admin_notifications')).n,notifications+5);
 // Scheduler SQL syntax/security with synthetic extension stubs. Real pgcrypto/pg_net remain manual rollout checks.
 await db.exec(`create schema vault;create schema net;create schema cron;create schema extensions;
 create table vault.decrypted_secrets(name text,decrypted_secret text);

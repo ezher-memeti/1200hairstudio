@@ -146,6 +146,10 @@ export async function deleteCustomerAccount() {
   try {
     const { user } = await requireCustomerUser();
     const adminSupabase = createAdminClient();
+    // Mandatory server-side fence before cascading customer Calendar records disappear.
+    const { data: calendarDeletion, error: calendarDeletionError } = await adminSupabase.rpc("cc_prepare_account_delete", { p_user: user.id });
+    if (calendarDeletionError) { console.error("CUSTOMER CALENDAR DELETION PREPARATION FAILED", safeLogDetails(calendarDeletionError));return { error: "Your account could not be deleted right now." }; }
+    if (calendarDeletion !== "ready") return { error: "Calendar synchronization is stopping. Please try deleting your account again shortly." };
     const { error } = await adminSupabase.auth.admin.deleteUser(user.id);
 
     if (error) {

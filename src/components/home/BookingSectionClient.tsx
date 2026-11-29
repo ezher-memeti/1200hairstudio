@@ -1,4 +1,5 @@
 "use client";
+import { CustomerCalendarBookingHint } from "@/components/account/CustomerCalendarBookingHint";
 import { bookingCompleted, bookingStarted, resetBookingAnalytics, trackEvent } from "@/lib/analytics/client";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
@@ -998,7 +999,7 @@ export default function BookingSectionClient({
 
     if (confirmation) {
       return (
-        <BookingConfirmation
+        <><BookingConfirmation
           onReset={() => {
             resetBookingAnalytics();
             setConfirmed(false);
@@ -1019,7 +1020,7 @@ export default function BookingSectionClient({
             setApplyLoyaltyReward(false);
           }}
           {...confirmation}
-        />
+        />{authRole === "customer" && confirmed && state.bookingMode === "account" && <CustomerCalendarBookingHint />}</>
       );
     }
 

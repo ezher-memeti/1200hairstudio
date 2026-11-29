@@ -1,3 +1,4 @@
+import { reviewUrl } from "@/lib/reviews/link";
 import { textFor } from "@/i18n/text";
 import { useLocale } from "next-intl";
 
@@ -55,7 +56,7 @@ export default function ContactSection({ settings, preview = false }: Props) {
   const actions: ContactAction[] = [
     phoneHref && settings.callCtaLabel.trim() ? { href: phoneHref, label: settings.callCtaLabel, compactLabel: "Call", ariaLabel: "Call 1200 Hairstudio", icon: Phone } : null,
     settings.instagramEnabled && settings.instagramUrl.trim() && settings.instagramCtaLabel.trim() ? { href: settings.instagramUrl, label: settings.instagramCtaLabel, compactLabel: "Insta", ariaLabel: "Open 1200 Hairstudio on Instagram", icon: AtSign, external: true } : null,
-    settings.googleReviewsEnabled && settings.googleLeaveReviewUrl.trim() && settings.leaveReviewCtaLabel.trim() ? { href: settings.googleLeaveReviewUrl, label: settings.leaveReviewCtaLabel, compactLabel: "Review", ariaLabel: "Leave a Google review for 1200 Hairstudio", icon: PenLine, external: true } : null,
+    settings.googleReviewsEnabled && settings.leaveReviewCtaLabel.trim() ? { href: reviewUrl(settings.googleLeaveReviewUrl), label: settings.leaveReviewCtaLabel, compactLabel: "Review", ariaLabel: "Leave a Google review for 1200 Hairstudio", icon: PenLine, external: true } : null,
   ].filter((action): action is ContactAction => action !== null);
 
   if (actions.length === 0 && !preview) return null;

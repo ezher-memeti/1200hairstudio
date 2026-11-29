@@ -1,3 +1,4 @@
+import { DEFAULT_GOOGLE_REVIEW_URL } from "@/lib/reviews/link";
 export type ContactSectionSettings = {
   german?: Record<string, string>;
   id: string | null;
@@ -53,7 +54,7 @@ export const DEFAULT_CONTACT_SECTION_SETTINGS: ContactSectionSettings = {
   instagramUsername: "",
   instagramUrl: "",
   googleReviewsEnabled: true,
-  googleLeaveReviewUrl: "",
+  googleLeaveReviewUrl: DEFAULT_GOOGLE_REVIEW_URL,
   callCtaLabel: "Call",
   instagramCtaLabel: "Instagram",
   leaveReviewCtaLabel: "Leave Review",

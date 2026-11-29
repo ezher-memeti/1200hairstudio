@@ -1,76 +1,17 @@
-// Optional browser regression: run against a local app with real Places data.
-// Install Playwright outside the app and set PLAYWRIGHT_MODULE_PATH if needed.
-const assert = require("node:assert/strict");
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
-const baseURL = process.env.REVIEWS_TEST_URL || "http://localhost:3000/en";
-const launch = process.env.CHROME_EXECUTABLE_PATH
-  ? { executablePath: process.env.CHROME_EXECUTABLE_PATH, headless: true }
-  : { headless: true };
-
-async function snapshot(track) {
-  return track.evaluate((element) => ({
-    x: new DOMMatrix(getComputedStyle(element).transform).m41,
-    period: element.firstElementChild.getBoundingClientRect().width,
-    state: getComputedStyle(element).animationPlayState,
-    time: performance.now(),
-  }));
-}
-function movement(before, after) {
-  return (after.x - before.x + before.period) % before.period;
-}
-async function moving(track, page, label) {
-  const before = await snapshot(track);
-  await page.waitForTimeout(900);
-  const after = await snapshot(track);
-  assert.equal(after.state, "running", label);
-  assert(movement(before, after) > 15, label);
-  assert(Math.abs(movement(before, after) - 24 * (after.time - before.time) / 1000) < 4, `${label}: constant rightward speed`);
-}
-async function open(page) {
-  await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 120000 });
-  const section = page.locator("#reviews");
-  await section.waitFor({ timeout: 30000 });
-  await section.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => Boolean(document.querySelector("#reviews [role=region]")?.style.getPropertyValue("--announcement-duration")));
-  return { section, viewport: section.getByRole("region"), track: section.locator(".announcement-ticker-track") };
-}
-
-(async () => {
-  const browser = await chromium.launch(launch);
-  try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
-    const { section, viewport, track } = await open(page);
-    await page.mouse.move(0, 0);
-    // Never seek, pause/play, or change the animation timeline in this suite.
-    await moving(track, page, "Initial automatic movement");
-    await moving(track, page, "Continued automatic movement");
-    await viewport.hover();
-    const paused = await snapshot(track);
-    await page.waitForTimeout(2100);
-    assert(Math.abs((await snapshot(track)).x - paused.x) < .2, "Hover pauses immediately");
-    await page.mouse.move(0, 0);
-    await moving(track, page, "Mouse-leave resumes");
-    await page.keyboard.press("Tab");
-    await viewport.focus();
-    assert.equal(await track.evaluate((e) => getComputedStyle(e).animationName), "none", "Keyboard focus pauses for reading");
-    await section.getByRole("link", { name: "View all reviews" }).focus();
-    await moving(track, page, "Leaving keyboard focus resumes without clicking Resume");
-    assert.equal(await track.evaluate((e) => getComputedStyle(e).animationIterationCount), "infinite");
-    assert.equal(await section.locator("button,details,h1,h2,h3").count(), 0);
-    assert.notEqual(await viewport.evaluate((e) => getComputedStyle(e).maskImage), "none");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await moving(track, page, "Autoplay remains enabled with the system motion preference set to reduce");
-
-    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
-    const phone = await mobile.newPage();
-    const touch = await open(phone);
-    await moving(touch.track, phone, "Mobile autoplay before interaction");
-    const box = await touch.viewport.boundingBox();
-    await phone.touchscreen.tap(box.x + 8, box.y + box.height - 2);
-    await phone.waitForTimeout(1100);
-    await moving(touch.track, phone, "Touch release resumes without a persistent pause");
-    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    await mobile.close();
-    console.log("PASS actual elapsed-time autoplay, continued movement, hover/resume, keyboard-exit resume, mobile touch resume, infinite iterations and reduced motion. No timeline seeking or messages/reviews submitted.");
-  } finally { await browser.close(); }
-})().catch((error) => { console.error(error.message); process.exitCode = 1; });
+// Real CTA + Contact components, synthetic settings, production CSS; no Google API or customer writes.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
+const {build}=require(process.env.ESBUILD_MODULE_PATH||'esbuild'),{chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
+const root=process.cwd(),temp=fs.mkdtempSync(path.join(os.tmpdir(),'1200-review-cta-ui-'));
+(async()=>{let server,browser;try{
+ await build({stdin:{contents:`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {NextIntlClientProvider} from 'next-intl';import CTA from '${root}/src/components/home/ReviewCallToAction';import Contact from '${root}/src/components/home/ContactSection';import {ProgressContext} from '@/components/home/ScrollVideoSection';import {reviewUrl} from '${root}/src/lib/reviews/link';import {DEFAULT_CONTACT_SECTION_SETTINGS} from '${root}/src/lib/contact-section/types';import en from '${root}/messages/en.json';import de from '${root}/messages/de.json';const locale=new URLSearchParams(location.search).get('locale')||'en',messages=locale==='de'?de:en;function App(){const [progress,setProgress]=useState(0);window.__setProgress=setProgress;return <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Zurich"><ProgressContext.Provider value={progress}><CTA href={reviewUrl('')} label={messages.reviewCta.button}/><Contact settings={{...DEFAULT_CONTACT_SECTION_SETTINGS,phoneNumber:'+41000000000',instagramEnabled:false,leaveReviewCtaLabel:messages.reviewCta.button}}/></ProgressContext.Provider></NextIntlClientProvider>}createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);`,resolveDir:root,loader:'tsx'},bundle:true,outfile:path.join(temp,'bundle.js'),jsx:'automatic',tsconfig:path.join(root,'tsconfig.json'),plugins:[{name:'scroll-context',setup(b){b.onResolve({filter:/^@\/components\/home\/ScrollVideoSection$/},()=>({path:'progress',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:"import {createContext,useContext} from 'react';export const ProgressContext=createContext(0);export const useScrollVideoProgress=()=>useContext(ProgressContext);",loader:'js',resolveDir:root}));}}]});
+ const cssRoot=path.join(process.env.REVIEWS_BUILD_DIR||root,'.next/static/css');assert(fs.existsSync(cssRoot),'Build production CSS before running');const css=fs.readdirSync(cssRoot,{recursive:true}).filter(x=>x.endsWith('.css')).map(x=>fs.readFileSync(path.join(cssRoot,x),'utf8')).join('\n')+fs.readFileSync(path.join(temp,'bundle.css'),'utf8');
+ server=http.createServer((req,res)=>{if(req.url==='/bundle.js'){res.setHeader('Content-Type','application/javascript');res.end(fs.readFileSync(path.join(temp,'bundle.js')));}else{res.setHeader('Content-Type','text/html');res.end(`<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}body{margin:0;background:#0d0d0d;color:#eee;font-family:Arial}</style></head><body><div style="height:35vh"></div><div id="root"></div><script src="/bundle.js"></script></body></html>`);}});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const mobile=process.env.BROWSER_ENGINE==='webkit';browser=await(mobile?webkit:chromium).launch({headless:true});const context=await browser.newContext(mobile?{isMobile:true,deviceScaleFactor:3}:{}),page=await context.newPage(),errors=[],requests=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});context.on('request',req=>requests.push(new URL(req.url())));await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.fulfill({contentType:'text/html',body:'<!doctype html><title>External review navigation fixture</title>'}));
+ const expected='https://search.google.com/local/writereview?placeid=ChIJ68IqBQX9mkcRyFR3XC5Yq9s';
+ for(const locale of ['en','de']){await page.goto(origin+'/?locale='+locale);const m=require('../messages/'+locale+'.json').reviewCta,section=page.locator('#reviews'),link=section.getByRole('link',{name:m.accessibleLabel,exact:true});await link.waitFor();assert.equal(await link.getAttribute('href'),expected);assert.equal(await link.getAttribute('target'),'_blank');assert.equal(await link.getAttribute('rel'),'noopener noreferrer');assert.equal(await link.getAttribute('data-analytics-contact'),'review');assert.equal(await section.locator('article,img').count(),0);
+ for(const width of [320,375,390,430,768,1024,1440]){await page.setViewportSize({width,height:1000});await section.scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await section.screenshot({path:path.join(temp,`${locale}-${width}.png`)});assert.equal(await page.locator('#contact a[data-analytics-contact="review"]').getAttribute('href'),expected);}
+ await page.evaluate(()=>window.__setProgress(0.76));await link.focus();await page.waitForFunction(()=>getComputedStyle(document.querySelector('#reviews > div')).opacity==='1');await page.emulateMedia({reducedMotion:'reduce'});await link.blur();assert.equal(await section.locator(':scope > div').evaluate(el=>getComputedStyle(el).transitionProperty),'none');await page.emulateMedia({reducedMotion:'no-preference'});
+ const popupPromise=context.waitForEvent('page');await link.click();const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');assert.equal(popup.url(),expected);await popup.close();}
+ assert(!requests.some(url=>/places\.googleapis\.com|maps\.googleapis\.com/.test(url.hostname)));assert.deepEqual(errors,[]);console.log('PASS '+(mobile?'WebKit mobile emulation':'Chromium')+': real EN/DE CTA + Contact, 320/375/390/430/768/1024/1440 layouts, safe new-tab navigation (mocked external response), preserved analytics attributes/reveal/focus/reduced motion, zero Places requests or browser errors. Previews: '+temp);
+ }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));}})().catch(error=>{console.error(error);process.exitCode=1;});

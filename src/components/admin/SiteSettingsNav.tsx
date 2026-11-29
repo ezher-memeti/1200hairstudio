@@ -6,7 +6,6 @@ import { usePathname } from "@/i18n/navigation";
 import Link from "@/components/admin/AdminNavLink";
 
 const siteSettingsItems = [
-  { label: "Calendar Integration", href: "/admin/site-settings/integrations" },
   { label: "Business", href: "/admin/site-settings/business" },
   { label: "Notifications", href: "/admin/site-settings/notifications" },
   { label: "Homepage Content", href: "/admin/site-settings/homepage-content" },
@@ -22,7 +21,6 @@ export default function SiteSettingsNav() {
   const uiText = useUiText();
 
   const ui = useTranslations("ui");
-  const calendar = useTranslations("googleCalendar");
   const business = useTranslations("businessIdentity");
 
   const pathname = usePathname();
@@ -57,7 +55,7 @@ export default function SiteSettingsNav() {
                     : "border-transparent text-foreground-muted hover:text-foreground"
                 }`}
               >
-                {item.href === "/admin/site-settings/integrations" ? calendar("heading") : item.href === "/admin/site-settings/business" ? business("business") : uiText(item.label)}
+                {item.href === "/admin/site-settings/business" ? business("business") : uiText(item.label)}
               </Link>
             );
           })}

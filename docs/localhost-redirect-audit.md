@@ -45,7 +45,7 @@ keeps intentional external links. This is not an arbitrary server redirect endpo
   invoke the real worker just to test its URL, because that can send reminders.
 - Live/Coming Soon/Under Construction: the shared origin covers metadata and existing links.
   Auth, protected pages, management links and webhooks keep their mode exemptions and security.
-- Google Places/Maps, Graph API, schema.org, Supabase APIs, LinkedIn and Instagram URLs are
+- Google Maps links, Graph API, schema.org, Supabase APIs, LinkedIn and Instagram URLs are
   legitimate external destinations; they were not replaced with the studio domain.
 
 ## Legitimate localhost references retained

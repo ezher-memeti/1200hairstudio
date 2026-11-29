@@ -1,134 +1,88 @@
-# Compact Google Reviews strip
+# Direct Google review call-to-action — no API integration
 
-## Files and placement
+The homepage now shows a compact bilingual invitation to share an experience on Google, followed by an ordinary external **Add a Review / Leave a Review** link. There are no displayed reviews, stars, ratings, counts, avatars, loading placeholders, API requests, retries, polling or response caches. The former cards, marquee, provider, data types and API attribution asset have been removed. Existing announcement animations and non-Places location maps are unchanged. The CTA retains the former section's transparent background, section position and scroll reveal/close relationship to Section 2.
 
-The section stays between Next Availability (the actual second homepage section) and Services.
-The scoped UI lives in `GoogleReviewsClient.tsx`, `google-reviews.module.css` and its streaming
-placeholder `GoogleReviewsSection.tsx`. The Places provider and types are unchanged.
+Default public link:
 
-The strip uses the existing page-container grid, capped at 1120px. It has three desktop card
-slots (1024px+), two tablet slots (768px+) and one mobile slot. During continuous movement,
-neighboring card fragments naturally cross the faded edges; these are not additional full-size
-card slots. Cards have a fixed 136px height, 15–16px internal padding, 28px real author avatars,
-12px names, compact real ratings, and three lines of 16px/22px existing serif type. Initials are
-only a fallback derived from the real author name. Original text stays intact in the DOM and
-links to the complete individual review.
+`https://search.google.com/local/writereview?placeid=ChIJ68IqBQX9mkcRyFR3XC5Yq9s`
 
-The warm-charcoal surface, 1px low-contrast border and 5px radius use the current design tokens.
-There are no shadows, large headings, summary blocks, external widgets, navigation controls,
-pause buttons or details buttons. The single quiet footer contains the unmodified Google Maps
-logo, a relevance-order notice, returned third-party attribution if any, and View all reviews.
-Attribution-required third-party text can increase footer height if Google supplies long entries.
-The normal measured section height is 217px, including its 22px top/bottom padding and footer.
-The loading placeholder reserves the same geometry without fabricated reviews.
+This uses the exact business identifier previously configured for the studio, not a fabricated identifier. A public Place ID in a normal link is not an API credential. Clicking opens Google's review-submission interface in a new tab (`noopener noreferrer`); Google may require the visitor to sign in. There is no Google Cloud API key, billing or subscription requirement for this website link.
 
-## Existing announcement animation reuse
+## Configuration retained
 
-AnnouncementBar and its flex-segment/keyframe/hover architecture were inspected before editing.
-Reviews retain `announcement-ticker-track`, `announcement-ticker-segment`,
-`announcementTickerLeft` and `--announcement-duration`. No animation library or JS animation
-loop was added. AnnouncementBar itself is untouched.
+Admin → Site Settings → Contact retains its existing review enable toggle, English/German CTA labels and editable direct review URL. Both the homepage CTA and Contact action honor the enable settings. Valid HTTPS `search.google.com/local/writereview?placeid=...` and `g.page/r/.../review` submission links are supported; credentials, unrelated hosts and search-results URLs are not accepted as configured submission links. Extra tracking parameters are discarded. Blank/missing/legacy search-results values resolve to the verified studio default in memory; existing database rows are not automatically rewritten. The admin form displays the normalized link and can save it through its existing authorized flow. Existing `contact_clicked` Analytics attributes (`contact_action=review`) are preserved, subject to existing consent rules. No second Analytics implementation was added.
 
-The only shared CSS change makes the existing keyframe's end transform accept optional
-`--announcement-distance`, with its original **50% default**. Announcements still use that
-unchanged default. Reviews reverse the direction and supply the precisely measured width of
-one original sequence, including each 12/14/16px trailing gap. Their duration is distance divided
-by the named `SPEED = 24` CSS pixels/second constant.
+`src/lib/reviews/link.ts` is the centralized public-link utility. `ReviewCallToAction.tsx` and its small CSS module render the CTA with the existing scroll-animation context. Contact renders directly without the old API loader.
 
-Extra identical source sequences cover viewport width plus one sequence distance; at least two
-are rendered. The initial four copies plus a CSS source-width estimate fill all 3/2/1 layouts
-before hydration, even with one review. ResizeObserver measures the viewport and original group;
-it rounds card strides down to whole pixels to avoid subpixel rasterization differences at the
-loop boundary. Every seam has exactly the normal card spacing. There are no index jumps, snaps,
-per-card easing, intervals advancing slides, per-frame setState calls, or repeated API requests.
+## Manual production cleanup
 
-Both sides of the actual viewport use CSS mask-image gradients (52px desktop, 36px tablet,
-16px mobile), including the WebKit-prefixed rule. These are transparent masks, not opaque overlays.
-No horizontal page overflow or visible marquee scrollbar is introduced.
+Remove **only** `GOOGLE_PLACES_API_KEY` and `GOOGLE_PLACE_ID` from Vercel Production, Preview and Development environment scopes. Remove any separately configured duplicates of these retired settings in CI/hosting. They are no longer read by application code; no replacement variable is required. Restart local development after cleanup and deploy the reviewed code to each intended environment through the normal approval process. Do not remove shared Google OAuth, Gmail, Google Calendar, Analytics, Supabase or Mapbox variables. No Google OAuth reauthorization is needed. The shared `googleapis` package remains because Gmail/Calendar use it; the old provider used native fetch and had no exclusive SDK dependency.
 
-## Interaction and accessibility
+No dedicated API route, Supabase function, scheduler, database cache or integration table was used by the old provider. Therefore **no database cleanup SQL or original migration rerun is required**. Keep `contact_section_settings.google_reviews_enabled` and `google_leave_review_url`: they now control ordinary review links. The schema baseline also documents an unused legacy `google_reviews_url` column, but this removal does not assume it is safe to drop an externally managed column. No hosted schema/data changes were executed.
 
-Only the first original source set is exposed to screen readers and keyboard navigation.
-Visual copies have aria-hidden and tabindex=-1 on links; their pointer links remain usable.
-Fine-pointer hover pauses the CSS animation at its current phase. Leaving resumes without
-resetting the phase. Keyboard focus temporarily exposes a static original list so real source
-links stay reachable; leaving focus resumes at the current browsing offset. Touch browsing
-pauses only during interaction/momentum and automatically resumes after 700ms idle. Synchronous
-mode refs and focus-visible detection avoid the previously confirmed permanent keyboard/touch
-pause race. There is no explicit pause/resume control, per the compact-strip requirements.
-
-Automatic movement is independent of the system reduced-motion preference, as explicitly
-requested. Hover, keyboard browsing and touch interaction still pause movement. Source/profile
-links, Google attribution and relevance ordering remain available.
-
-## Existing API and configuration (unchanged)
-
-The server-only `GOOGLE_PLACES_API_KEY` and `GOOGLE_PLACE_ID` environment variables, field mask,
-Google Places API (New) endpoint, authentic reviews/ratings/avatars and maps links are preserved.
-The provider still uses a private header, no-store fetches, request-scoped deduplication, a
-five-second timeout, and sanitized error handling. No database/disk/ISR/CDN/localStorage cache
-of review content or fabricated fallback data is added. Empty/unavailable content hides the
-section. No environment value, API restriction, business record or hosted setting was changed.
-
-Source references from the integration audit:
-- https://developers.google.com/maps/documentation/places/web-service/policies
-- https://developers.google.com/maps/documentation/places/web-service/place-details
-- https://developers.google.com/maps/documentation/places/web-service/maps-links
+The repository's local retired variables were removed without displaying their values or modifying shared credentials. The already deployed application will continue running its previous code until an owner-approved deployment; do not claim that live production traffic has changed before that deployment.
 
 ## Verification
 
-### Static-strip diagnosis and requested behavior
+`npm run test:google-reviews` now tests direct-link construction/validation, the original configured identifier, localized CTA and Contact rendering, enable switches, retained Analytics attributes and absence of runtime API references. It fails on any network attempt while rendering these components. The browser regression uses real components and production CSS with synthetic Contact settings in English and German, desktop/mobile layouts, safe new-tab links and request interception. Existing i18n, Analytics, admin-content, production-logging, TypeScript, ESLint and standard build checks remain applicable. These tests do not send reviews, customer notifications, Google OAuth requests or mutate hosted records.
 
-The affected Chrome session on localhost:3000 reported a reduced-motion preference,
-`animation: none`, `0s` duration and no hover. The former reviews-only reduced-motion
-media query caused that static layout. At the owner's explicit request, that media query
-has been removed: this section no longer checks the system motion preference. The
-announcements and all other sections retain their existing behavior.
+Places-related text retained only in this removal guide and negative regression assertions describes what was removed; it does not enable an API integration. Google SDK files under dependencies may still contain provider definitions shared with the required Gmail/Calendar library; no Places client or request is used by the application.
 
-The browser regression verifies actual movement under both preference values, plus
-hover, keyboard and touch pause/resume behavior. It does not change the OS setting.
+Public link check: the review URL returned HTTP 200 after redirecting to `accounts.google.com`, as expected for a signed-out reviewer. The authenticated business review dialog was not inspected and no review was submitted. The public business identifier was reused from the prior configured integration; no new identifier was guessed.
 
-`npm run test:google-reviews` tests the server parsing/fetch behavior and SSR markup: authentic
-content, private headers, timeout/errors, source/author attribution, real-name initials, clone
-accessibility, removed headings/extra controls, compact cards and the all-reviews link.
 
-`scripts/test-google-reviews-browser.cjs` checks real elapsed-time automatic movement (without
-seeking the animation timeline), hover/mouse-leave, keyboard-exit resume, mobile autoplay/tap
-resume and autoplay under both motion preferences. Run against a local app with Places configured. It loads two homepages
-and performs only read requests. Playwright is an optional external QA tool, not an app dependency:
+## Verification results and file inventory
 
-```sh
-npm install --prefix /tmp/1200-reviews-browser playwright --no-audit --no-fund
-PLAYWRIGHT_MODULE_PATH=/tmp/1200-reviews-browser/node_modules/playwright \
-CHROME_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-REVIEWS_TEST_URL=http://localhost:3000 \
-node scripts/test-google-reviews-browser.cjs
+Passed: TypeScript, ESLint (three pre-existing image warnings), normal production build with lint enabled in an isolated synthetic configuration/8GB Node heap, direct-link SSR/URL/source guard tests, bilingual UI tests in Chromium and WebKit mobile emulation at 320/375/390/430/768/1024/1440px, and an actual local Next production server with synthetic Supabase data at 320/390/1440px. The production-server test guards outgoing server fetches and browser requests against the retired provider and checks server logs. Actual hosted production traffic was not changed or tested after deployment, because deployment was not performed. Physical iPhone testing was not performed.
+
+Existing Gmail OAuth, Google Calendar OAuth/provider/worker, Analytics/consent, i18n, admin-content, SEO, site-mode and sanitized-logging regression suites passed. No live customer account, appointment, notification, Calendar/OAuth credential or hosted database record was modified. A read-only public Contact settings lookup was used to inspect the existing business review configuration.
+
+Changed/added for this removal (earlier Calendar relocation/UI work is preserved separately):
+
+```text
+.env.example
+.env.local (ignored; only retired settings/comments removed, values never reported)
+docs/admin-content-editing.md
+docs/google-reviews.md
+docs/internationalization.md
+docs/localhost-redirect-audit.md
+messages/en.json
+messages/de.json
+scripts/test-google-reviews.cjs
+scripts/test-google-reviews-browser.cjs
+scripts/test-google-reviews-production-browser.cjs (new)
+scripts/test-production-logging.cjs
+src/app/page.tsx
+src/app/admin/(dashboard)/site-settings/contact/actions.ts
+src/components/admin/ContactSettingsManager.tsx
+src/components/home/ContactSection.tsx
+src/components/home/ReviewCallToAction.tsx (new)
+src/components/home/review-call-to-action.module.css (new)
+src/lib/contact-section/settings.ts
+src/lib/contact-section/types.ts
+src/lib/reviews/link.ts (new)
 ```
 
-Additional Chrome QA covers 320, 375, 390, 430, 768, 1024, 1440, 1920 and 3440px: centered width,
-217px section height, 136px cards, same-row name/stars, three-line text, both masks, single-row
-footer, no page overflow, constant 24px/s speed and repeated hover/resume after resizing. An
-independent seam pixel comparison found zero differences. The original AnnouncementBar fixture
-still moves leftward and pauses/resumes with its original default keyframe distance.
+Deleted:
 
-Browser-only temporary fixtures (never added to application source) tested 1, 2, 3 and 9 source
-reviews at four widths. A one-review fixture ran through three complete real-time cycles with
-no gap or speed discontinuity. The fixture route is removed before the conclusive production build.
-No mock feedback is shipped. Runtime checks used Chrome; Safari/Firefox were not separately run.
+```text
+src/lib/google-reviews/server.ts
+src/lib/google-reviews/types.ts
+src/components/home/GoogleReviewsSection.tsx
+src/components/home/ContactSectionLoader.tsx
+src/components/home/google-reviews/GoogleReviewsClient.tsx
+src/components/home/google-reviews/GoogleReviewsReveal.tsx
+src/components/home/google-reviews/google-reviews.module.css
+public/images/attribution/google-maps-white.svg
+```
 
-All 13 unit/SSR tests, the real-time browser regression, `npx tsc --noEmit`, `npm run lint`,
-and the standard `npm run build` passed. The conclusive production build and `next start`
-checks used an isolated copy with lint/type checks enabled and a 4 GB Node heap. Three existing
-admin image lint warnings remain. The same responsive/motion/mask suite passed in production
-mode. No deployment or commit was performed.
+No Places-specific HTTP endpoint existed to remove: the old code called the external provider directly from server components. No dependency/lockfile change is needed because no dedicated Places package was installed. Existing server-side Contact settings queries/caching remain for ordinary business settings, not Google data.
 
-## Contact review-writing action
+Reproduce the optional browser checks after building production CSS using external test tooling already documented elsewhere in this repository:
 
-The homepage Contact action uses `googleMapsLinks.writeAReviewUri` from the same
-request-deduplicated Places response as the review strip. It opens in a new tab with
-`noopener noreferrer`; there is no click-time fetch. The existing Contact enable/label
-settings still apply. The stored manual review URL is not used on the public homepage.
-If configuration, the API response or the official writing URL is unavailable, the
-review action is omitted while other Contact actions remain available. No constructed
-review-writing fallback is used. Configure both server-only Places variables in each
-environment; the Place ID is not hardcoded in application source.
+```sh
+REVIEWS_BUILD_DIR=/path/to/isolated/build ESBUILD_MODULE_PATH=/tmp/1200-calendar-test-tools/node_modules/esbuild PLAYWRIGHT_MODULE_PATH=/tmp/1200-calendar-test-tools/node_modules/playwright node scripts/test-google-reviews-browser.cjs
+BROWSER_ENGINE=webkit REVIEWS_BUILD_DIR=/path/to/isolated/build ESBUILD_MODULE_PATH=/tmp/1200-calendar-test-tools/node_modules/esbuild PLAYWRIGHT_MODULE_PATH=/tmp/1200-calendar-test-tools/node_modules/playwright node scripts/test-google-reviews-browser.cjs
+# Requires an isolated build whose public Supabase URL is http://127.0.0.1:3998:
+REVIEWS_BUILD_DIR=/path/to/isolated/build PLAYWRIGHT_MODULE_PATH=/tmp/1200-calendar-test-tools/node_modules/playwright node scripts/test-google-reviews-production-browser.cjs
+```

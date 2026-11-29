@@ -6,8 +6,7 @@ The application uses Next.js 15.5.28, React 18 and next-intl 4.15.3. Existing pa
 modules, server actions, appointment rules and authenticated role checks are reused.
 There were no existing locale dictionaries. The UI inventory found 855 distinct
 static JSX texts/labels; the dictionaries additionally cover option labels, status
-display labels, validation responses and communication copy. Google review content,
-customer data, status identifiers, CHF amounts and business calculations are not translated.
+display labels, validation responses and communication copy. Customer data, status identifiers, CHF amounts and business calculations are not translated.
 
 `admin_settings` was inspected read-only for `business`, `booking`, `finance` and
 `notifications`. Booking/finance values and notification switches are technical.
@@ -205,7 +204,7 @@ copy. No deployment or commit is part of this change.
 
 - `npm run test:i18n`: 18 grouped tests passed, including real booking,
   managed-mutation and recurring-reservation functions with synthetic Supabase clients.
-- Google Reviews: 16 tests passed; real-Chrome animation regression also passed.
+- Historical review-widget tests passed at that time. That widget has since been removed; `test:google-reviews` now verifies the direct review CTA without an API.
 - WhatsApp: 18 provider/endpoint tests and 21 webhook tests passed with mocks.
 - Receipt PDF regression and both bilingual Auth template validations passed.
 - `npx tsc --noEmit`, `npm run lint` and standard `npm run build` passed.

@@ -1,0 +1,3 @@
+.revealContent { opacity:calc(var(--review-cta-reveal-opacity,1) * var(--review-cta-section-two-opacity,1)); transform:translate3d(0,calc(var(--review-cta-reveal-y,0px) + var(--review-cta-section-two-y,0px)),0); transition:transform 500ms ease-out,opacity 500ms ease-out; }
+.revealContent:focus-within { opacity:1; transform:none; }
+@media (prefers-reduced-motion:reduce) { .revealContent { opacity:1; transform:none; transition:none; } }
