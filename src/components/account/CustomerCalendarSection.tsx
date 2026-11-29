@@ -38,6 +38,7 @@ const known = [
   "rotate_required",
 ];
 export default function CustomerCalendarSection() {
+  const ux = useTranslations("calendarUx");
   const t = useTranslations("customerCalendar"),
     locale = useLocale(),
     params = useSearchParams(),
@@ -51,14 +52,18 @@ export default function CustomerCalendarSection() {
       "disconnect" | "revoke" | "rotate" | "replace" | null
     >(null),
     dialog = useRef<HTMLDialogElement>(null),
-    urlField = useRef<HTMLInputElement>(null);
+    urlField = useRef<HTMLInputElement>(null),
+    loadSequence = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     try {
       const s = await customerCalendarRequest<CustomerCalendarStatus>("status");
+      if (sequence !== loadSequence.current) return;
       setData(s);
+      setNotice((current) => (current === "unavailable" ? "" : current));
       if (!s.apple.active || !s.appleEnabled) setUrls(null);
     } catch {
-      setNotice("unavailable");
+      if (sequence === loadSequence.current) setNotice("unavailable");
     }
   }, []);
   useEffect(() => {
@@ -96,6 +101,7 @@ export default function CustomerCalendarSection() {
       if (name === "revoke") setUrls(null);
       setConfirm(null);
       await load();
+      window.dispatchEvent(new Event("customer-calendar-updated"));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "unavailable");
     } finally {
@@ -114,17 +120,31 @@ export default function CustomerCalendarSection() {
     }
   }
   if (!data)
-    return notice ? (
-      <p role="status" className="text-xs text-foreground-muted">
-        {message(notice)}
-      </p>
-    ) : null;
-  if (!data.available && !data.google && !data.apple.active) return null;
+    return (
+      <section
+        id="customer-calendar"
+        tabIndex={-1}
+        aria-label={t("heading")}
+        className="scroll-mt-24 space-y-3 border-t border-border pt-7"
+      >
+        <h2 className="font-display text-2xl">{t("heading")}</h2>
+        <p role="status" className="text-xs leading-5 text-foreground-muted">
+          {notice ? message(notice) : ux("checking")}
+        </p>
+        {notice && (
+          <button type="button" className={button} onClick={load}>
+            {ux("retry")}
+          </button>
+        )}
+      </section>
+    );
   const status = data.google?.status,
     googleLinked = status && status !== "disconnected";
   return (
     <section
-      className="space-y-5 border-t border-border pt-7"
+      tabIndex={-1}
+      id="customer-calendar"
+      className="scroll-mt-24 space-y-5 border-t border-border pt-7"
       aria-labelledby={`${id}-title`}
     >
       <header className="flex items-start gap-3">
@@ -226,13 +246,15 @@ export default function CustomerCalendarSection() {
             {t("apple")}
           </h3>
           <p role="status" className="text-xs text-foreground-muted">
-            {t(
-              data.apple.active
-                ? data.appleEnabled
-                  ? "subscriptionReady"
-                  : "paused"
-                : "notConnected",
-            )}
+            {data.apple.active && data.appleEnabled && data.apple.confirmed
+              ? ux("appleConfirmedShort")
+              : t(
+                  data.apple.active
+                    ? data.appleEnabled
+                      ? "subscriptionReady"
+                      : "paused"
+                    : "notConnected",
+                )}
           </p>
           <p className="text-xs leading-5 text-foreground-secondary">
             {t("appleConsent")}
@@ -267,6 +289,16 @@ export default function CustomerCalendarSection() {
               </>
             )}
           </div>
+          {data.apple.active && data.appleEnabled && !data.apple.confirmed && (
+            <button
+              type="button"
+              disabled={busy}
+              className={button}
+              onClick={() => action("confirm-apple")}
+            >
+              {ux("confirmApple")}
+            </button>
+          )}
           {urls && (
             <div className="min-w-0 space-y-3 border-t border-border pt-3">
               <a

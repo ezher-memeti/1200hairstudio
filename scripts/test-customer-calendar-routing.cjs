@@ -99,6 +99,34 @@ const assert = require("node:assert/strict"),
       assert.match(feed.headers.get("cache-control"), /private, no-store/);
       assert(!feed.headers.has("set-cookie"));
       assert.equal(await feed.text(), "");
+      const manual = await fetch(origin + "/api/calendar/appointment", {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          "x-customer-calendar": "1",
+        },
+        body: JSON.stringify({
+          action: "status",
+          locale: "en",
+          appointmentId: "33333333-3333-4333-8333-333333333321",
+        }),
+      });
+      assert.equal(manual.status, 401);
+      assert.equal((await manual.json()).code, "unauthenticated");
+      const acknowledge = await fetch(
+        origin + "/api/customer/integrations/calendar/confirm-apple",
+        {
+          method: "POST",
+          headers: {
+            origin,
+            "content-type": "application/json",
+            "x-customer-calendar": "1",
+          },
+          body: JSON.stringify({ confirm: true }),
+        },
+      );
+      assert.equal(acknowledge.status, 401);
       const owner = await fetch(
         origin + "/api/customer/integrations/calendar/status",
       );

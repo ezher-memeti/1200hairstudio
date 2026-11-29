@@ -107,3 +107,54 @@ export function customerCalendarFeed(
   lines.push("END:VCALENDAR");
   return lines.map(foldCalendarLine).join("\r\n") + "\r\n";
 }
+
+// One-time import, deliberately separate from the automatic subscription lifecycle.
+export function individualAppointmentCalendar(
+  appointment: CustomerCalendarAppointment,
+  display: CalendarDisplay,
+  now = new Date(),
+) {
+  if (
+    !isCalendarId(appointment.id) ||
+    appointment.status !== "confirmed" ||
+    !eligibleCustomerAppointment(appointment) ||
+    Date.parse(appointment.start_at) <= now.getTime() ||
+    !REMINDER_MINUTES.includes(display.reminder)
+  )
+    throw new Error("ineligible");
+  const sequence =
+    Math.floor(Date.parse(appointment.updated_at) / 1000) - 1577836800;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//1200 HAIRSTUDIO//Appointment//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${appointment.id}@customer-calendar.1200hairstudio.ch`,
+    `DTSTAMP:${timestamp(now.toISOString())}`,
+    `LAST-MODIFIED:${timestamp(appointment.updated_at)}`,
+    ...(Number.isSafeInteger(sequence) &&
+    sequence >= 0 &&
+    sequence <= 2147483647
+      ? [`SEQUENCE:${sequence}`]
+      : []),
+    `DTSTART:${timestamp(appointment.start_at)}`,
+    `DTEND:${timestamp(appointment.end_at)}`,
+    `SUMMARY:${icalText(`1200 HAIRSTUDIO — ${display.service}`)}`,
+    `LOCATION:${icalText(display.location)}`,
+    `DESCRIPTION:${icalText(display.description)}`,
+    "STATUS:CONFIRMED",
+    "CLASS:PRIVATE",
+    "TRANSP:OPAQUE",
+  ];
+  if (display.reminder > 0)
+    lines.push(
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `TRIGGER:-PT${display.reminder % 60 === 0 ? `${display.reminder / 60}H` : `${display.reminder}M`}`,
+      `DESCRIPTION:${icalText(display.service)}`,
+      "END:VALARM",
+    );
+  lines.push("END:VEVENT", "END:VCALENDAR");
+  return lines.map(foldCalendarLine).join("\r\n") + "\r\n";
+}

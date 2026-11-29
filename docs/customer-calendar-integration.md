@@ -12,7 +12,7 @@ This is optional customer functionality, separate from the **administrator** Goo
 - `events.ts`, `worker.ts`: deterministic identities, ownership markers and bounded durable synchronization.
 - `ical.ts`, `feed.ts`: token-authorized, dynamically generated private Apple subscription.
 - `api.ts`, `client.ts`, `types.ts`: protected controls, shared browser request helper and types.
-- `src/components/account/CustomerCalendarSection.tsx` and `CustomerCalendarBookingHint.tsx`: account controls and a separate lightweight registered-customer booking confirmation hint.
+- `src/components/account/CustomerCalendarSection.tsx` and `AppointmentCalendarAction.tsx`: account controls and the authorized universal individual-appointment calendar action.
 - `src/components/admin/integrations/CustomerCalendarSettings.tsx`: independent customer settings below the existing administrator Calendar controls at `/en/admin/settings/integrations` and `/de/admin/settings/integrations`.
 - Existing account page/view, booking confirmation and account deletion action contain small integration points; middleware bypasses session authentication **only** for the bearer-protected feed. Next's development request logger ignores private feed paths and customer OAuth callbacks.
 - `messages/en.json`, `messages/de.json`: complete customer-facing and administrator English/German strings.
@@ -283,3 +283,5 @@ See the implementation report for commands and outcomes from this working tree. 
 | Whitespace | `git diff --check` passed |
 
 No production customer/account/appointment/payment data was modified, and no real email, WhatsApp or Google Calendar write was sent. Hosted SQL, deployment and configuration were not executed. Database-backed POS/booking/authorization tests requiring an isolated Supabase test project were not run; the booking script refused before constructing a test client because isolated credentials were absent. No production credentials were substituted. Their coverage here is mocked application behavior plus synthetic Calendar SQL, not proof of hosted RLS or full production payment processing. Physical iOS/macOS/PWA subscription and alarms, live customer Google OAuth/refresh/write, true multi-session worker contention and infrastructure log redaction remain manual acceptance items.
+
+Customer Calendar UX extension: see [customer-calendar-ux.md](customer-calendar-ux.md). Apply its additive setup-confirmation SQL before deploying the updated status API. The original schema/functions/scheduler must not be rerun for that extension.

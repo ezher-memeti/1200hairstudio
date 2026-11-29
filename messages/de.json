@@ -2336,5 +2336,29 @@
       "unavailable": "Der Kalenderstatus ist vorübergehend nicht verfügbar. Deine Buchung ist nicht betroffen.",
       "rotate_required": "Ersetze den privaten Abonnement-Link, um eine neue URL zu erhalten. Bestätige dies zuerst."
     }
+  },
+  "calendarUx": {
+    "heading": "Dein Kalender",
+    "intro": "Verbinde deinen Kalender einmalig, damit Termine und Kalendererinnerungen automatisch erscheinen.",
+    "connect": "Kalender verbinden",
+    "manage": "Kalender verwalten",
+    "attention": "Dein Kalender benötigt Aufmerksamkeit. Prüfe die Verbindung oder schliesse die Einrichtung des Abonnements ab.",
+    "inactive": "Die automatische Kalendersynchronisierung ist derzeit nicht verfügbar. Einzelne Termine kannst du weiterhin speichern.",
+    "checking": "Kalenderverfügbarkeit wird geprüft…",
+    "unavailable": "Die Kalenderinformationen konnten nicht geladen werden. Bitte versuche es erneut.",
+    "retry": "Erneut versuchen",
+    "add": "Zum Kalender hinzufügen",
+    "preparing": "Kalenderdatei wird vorbereitet…",
+    "saveExplanation": "Speichere deinen Termin in deinem Kalender.",
+    "oneTime": "Einmaliger Import. Änderungen und Absagen aktualisieren diesen gespeicherten Termin nicht automatisch. Kalenderhinweise hängen von deiner App und den Geräteeinstellungen ab.",
+    "downloaded": "Öffne die heruntergeladene .ics-Datei in deiner Kalender-App und bestätige das Speichern des Termins.",
+    "automatic": "Dein Termin wird automatisch zu deinem verbundenen Kalender hinzugefügt.",
+    "appleAutomatic": "Dein Termin ist über dein privates Abonnement verfügbar. Apple Kalender bestimmt den Zeitpunkt der Aktualisierung.",
+    "appleConfirmed": "Einrichtung von dir bestätigt; Apple Kalender bestimmt die Aktualisierung auf deinem Gerät.",
+    "confirmApple": "Ich habe das Abonnement in meiner Kalender-App bestätigt",
+    "appleConfirmedShort": "Einrichtung von dir bestätigt",
+    "eventIntro": "Dein Termin bei 1200 HAIRSTUDIO.",
+    "serviceLabel": "Dienstleistung",
+    "referenceLabel": "Buchungsreferenz"
   }
 }

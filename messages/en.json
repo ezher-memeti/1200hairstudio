@@ -2336,5 +2336,29 @@
       "unavailable": "Calendar status is temporarily unavailable. Your booking is unaffected.",
       "rotate_required": "Replace the private subscription link to retrieve a new URL. Confirm before continuing."
     }
+  },
+  "calendarUx": {
+    "heading": "Your Calendar",
+    "intro": "Connect once to receive appointments and calendar reminders automatically.",
+    "connect": "Connect your calendar",
+    "manage": "Manage calendar",
+    "attention": "Your calendar needs attention. Review the connection or finish subscription setup.",
+    "inactive": "Automatic calendar synchronization is currently unavailable. You can still save individual appointments.",
+    "checking": "Checking calendar availability…",
+    "unavailable": "Calendar information could not be loaded. Please try again.",
+    "retry": "Try again",
+    "add": "Add to Calendar",
+    "preparing": "Preparing calendar file…",
+    "saveExplanation": "Save your appointment to your calendar.",
+    "oneTime": "One-time import. Changes and cancellations will not update this saved event automatically. Calendar alerts depend on your app and device settings.",
+    "downloaded": "Open the downloaded .ics file in your calendar app and confirm saving the appointment.",
+    "automatic": "Your appointment will be added to your connected calendar automatically.",
+    "appleAutomatic": "Your appointment is available through your private subscription. Apple Calendar controls when it refreshes.",
+    "appleConfirmed": "Subscription setup confirmed by you; device refresh is controlled by Apple Calendar.",
+    "confirmApple": "I have confirmed the subscription in my calendar app",
+    "appleConfirmedShort": "Setup confirmed by you",
+    "eventIntro": "Your appointment at 1200 HAIRSTUDIO.",
+    "serviceLabel": "Service",
+    "referenceLabel": "Booking reference"
   }
 }

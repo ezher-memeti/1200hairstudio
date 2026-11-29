@@ -15,7 +15,7 @@ const root = process.cwd(),
   try {
     await build({
       stdin: {
-        contents: `import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Customer from'${root}/src/components/account/CustomerCalendarSection';import{CustomerCalendarBookingHint}from'${root}/src/components/account/CustomerCalendarBookingHint';import Admin from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('admin')?<Admin/>:p.has('hint')?<CustomerCalendarBookingHint/>:<Customer/>}</NextIntlClientProvider></React.StrictMode>);`,
+        contents: `import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Customer from'${root}/src/components/account/CustomerCalendarSection';import AppointmentCalendarAction from'${root}/src/components/account/AppointmentCalendarAction';import Admin from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('admin')?<Admin/>:p.has('hint')?<AppointmentCalendarAction access={{appointmentId:'11111111-1111-4111-8111-111111111111'}} explain/>:<Customer/>}</NextIntlClientProvider></React.StrictMode>);`,
         loader: "tsx",
         resolveDir: root,
       },
@@ -112,6 +112,7 @@ const root = process.cwd(),
         },
       };
       window.fetch = async (url, options = {}) => {
+if(url==="/api/calendar/appointment")return Response.json({success:true,eligible:true,automatic:"google",reminderMinutes:1440});
         const action = String(url).split("/").at(-1);
         if (!options.method || options.method === "GET") {
           window.__reads++;
@@ -166,7 +167,7 @@ const root = process.cwd(),
         await page.goto(origin + `/?locale=${locale}&scenario=${scenario}`);
         await page.waitForFunction(() => window.__reads >= 2);
         if (scenario === "disabled") {
-          assert.equal(await page.locator("section").count(), 0);
+          await page.getByRole("heading",{name:m.heading,exact:true}).waitFor();
           continue;
         }
         await page

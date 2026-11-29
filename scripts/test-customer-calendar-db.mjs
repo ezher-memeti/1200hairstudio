@@ -30,6 +30,7 @@ await db.exec(fs.readFileSync("supabase/customer-calendar-schema.sql", "utf8"));
 await db.exec(
   fs.readFileSync("supabase/customer-calendar-functions.sql", "utf8"),
 );
+await db.exec(fs.readFileSync("supabase/customer-calendar-ux.sql", "utf8"));
 assert.equal(
   (
     await one(
@@ -57,6 +58,10 @@ for (const role of ["anon", "authenticated"]) {
   await db.exec("set role " + role);
   await assert.rejects(
     q("select * from customer_calendar_credentials"),
+    /permission denied/,
+  );
+  await assert.rejects(
+    q("select setup_confirmed_at from customer_calendar_subscriptions"),
     /permission denied/,
   );
   await assert.rejects(q("select cc_owner($1)", [ua]), /permission denied/);
@@ -262,6 +267,15 @@ const subscription = async (user, id, token, rotate = false) =>
   ).s;
 let sub = await subscription(ub, uuid(40), "token-one");
 assert.equal(sub.bound_profile_id, ub);
+assert.equal(sub.setup_confirmed_at, null);
+await q(
+  "update customer_calendar_subscriptions set setup_confirmed_at=now() where id=$1",
+  [sub.id],
+);
+assert.ok(
+  (await subscription(ub, uuid(44), "unused-token-confirmed"))
+    .setup_confirmed_at,
+);
 assert.equal((await subscription(ub, uuid(41), "unused-token")).id, sub.id);
 const feed = async (token) =>
   (await one("select cc_feed_owner($1,'production','{}') f", [token])).f;
@@ -287,6 +301,7 @@ await assert.rejects(
   /forbidden/,
 );
 sub = await subscription(ub, uuid(42), "token-two", true);
+assert.equal(sub.setup_confirmed_at, null);
 assert.equal(await feed("token-one"), null);
 assert.ok(await feed("token-two"));
 await insert(uuid(32), cb);

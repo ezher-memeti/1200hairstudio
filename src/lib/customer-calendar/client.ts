@@ -30,5 +30,5 @@ export type CustomerCalendarStatus = {
     canResume?: boolean;
     delayed?: boolean;
   } | null;
-  apple: { active: boolean };
+  apple: { active: boolean; confirmed?: boolean };
 };

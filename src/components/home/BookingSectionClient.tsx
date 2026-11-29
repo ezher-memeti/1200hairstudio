@@ -1,5 +1,5 @@
 "use client";
-import { CustomerCalendarBookingHint } from "@/components/account/CustomerCalendarBookingHint";
+import AppointmentCalendarAction,{calendarAccessFromManageUrl} from "@/components/account/AppointmentCalendarAction";
 import { bookingCompleted, bookingStarted, resetBookingAnalytics, trackEvent } from "@/lib/analytics/client";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
@@ -662,6 +662,7 @@ function ReviewStep({
 }
 
 export type PersistedBookingConfirmation = {
+  appointmentId?: string;
   serviceTitle: string;
   price: number;
   date: string;
@@ -672,6 +673,7 @@ export type PersistedBookingConfirmation = {
 };
 
 function BookingConfirmation({
+  appointmentId,
   onReset,
   serviceTitle,
   price,
@@ -681,6 +683,7 @@ function BookingConfirmation({
   manageUrl,
   status,
 }: {
+  appointmentId?: string;
   onReset: () => void;
   serviceTitle: string;
   price: number;
@@ -724,6 +727,7 @@ function BookingConfirmation({
         </p>
       </div>
 
+      {(appointmentId||calendarAccessFromManageUrl(manageUrl))&&<AppointmentCalendarAction access={calendarAccessFromManageUrl(manageUrl)??{appointmentId}} explain/>}
       {manageUrl ? <a href={manageUrl} className="inline-flex min-h-12 items-center justify-center border border-accent px-6 font-primary text-xs uppercase tracking-[0.2em] text-accent transition-colors hover:bg-accent hover:text-background">{ui("m48de89dadf56")}</a> : null}
 
       <div className="flex justify-center pt-2">
@@ -1020,7 +1024,7 @@ export default function BookingSectionClient({
             setApplyLoyaltyReward(false);
           }}
           {...confirmation}
-        />{authRole === "customer" && confirmed && state.bookingMode === "account" && <CustomerCalendarBookingHint />}</>
+        /></>
       );
     }
 

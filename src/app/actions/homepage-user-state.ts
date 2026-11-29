@@ -160,6 +160,7 @@ export async function getHomepageBookingUserState(): Promise<HomepageBookingUser
       }
       const service = services.find((item) => item.id === registeredAppointment?.service_id);
       persistedConfirmation = {
+        appointmentId:registeredAppointment.id,
         serviceTitle: service?.name ?? "Service",
         price: Number(registeredAppointment.final_price ?? service?.price ?? 0),
         date: formatZurichDate(registeredAppointment.start_at, await getLocale()).toUpperCase(),

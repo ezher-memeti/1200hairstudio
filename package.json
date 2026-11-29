@@ -30,10 +30,11 @@
     "test:auth-forms": "node scripts/test-auth-form-validation.cjs",
     "test:google-calendar": "node scripts/test-google-calendar.cjs && node scripts/test-google-calendar-oauth.cjs",
     "test:google-calendar-db": "node scripts/test-google-calendar-db.mjs",
-    "test:customer-calendar": "node scripts/test-customer-calendar.cjs && node scripts/test-customer-calendar-flows.cjs",
+    "test:customer-calendar": "node scripts/test-customer-calendar.cjs && node scripts/test-customer-calendar-flows.cjs && node scripts/test-customer-calendar-ux.cjs",
     "test:customer-calendar-db": "node scripts/test-customer-calendar-db.mjs",
     "test:customer-calendar-ui": "node scripts/test-customer-calendar-browser.cjs",
-    "test:customer-calendar-routing": "node scripts/test-customer-calendar-routing.cjs"
+    "test:customer-calendar-routing": "node scripts/test-customer-calendar-routing.cjs",
+    "test:customer-calendar-ux-ui": "node scripts/test-customer-calendar-ux-browser.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

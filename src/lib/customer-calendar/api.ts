@@ -1,4 +1,5 @@
 import "server-only";
+import { readCustomerCalendarStatus } from "./status";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserRole } from "@/lib/auth/customer";
@@ -9,6 +10,7 @@ import {
   type ReminderMinutes,
 } from "./config";
 import {
+  verifiedCustomer,
   calendarSettings,
   ccRpc,
   customerCredential,
@@ -24,6 +26,7 @@ import { customerInput, customerJson, customerError } from "./http";
 import { CustomerCalendarProvider } from "./provider";
 import { provisionCustomerCalendar } from "./oauth";
 export type CustomerAction =
+  | "confirm-apple"
   | "status"
   | "apple"
   | "rotate"
@@ -37,56 +40,26 @@ export async function customerCalendarApi(
   action: CustomerAction,
 ) {
   try {
-    const { user, customer, db, config } = await customerCalendarOwner(),
-      settings = await calendarSettings(db, config.environment);
     if (action === "status") {
       if (new URL(request.url).search) throw new Error("invalid_request");
-      const integration = await customerIntegration(
-          db,
-          customer.id,
-          user.id,
-          config.environment,
-        ),
-        { data: sub, error } = await db
-          .from("customer_calendar_subscriptions")
-          .select("id")
-          .eq("customer_id", customer.id)
-          .eq("bound_profile_id", user.id)
-          .eq("environment", config.environment)
-          .eq("active", true)
-          .maybeSingle();
-      if (error) throw new Error("storage");
+      const { user, role } = await getCurrentUserRole();
+      if (!user) throw new Error("unauthenticated");
+      if (role !== "customer" || !user.email_confirmed_at)
+        throw new Error("forbidden");
+      const db = createAdminClient(),
+        customer = await verifiedCustomer(db, user.id);
+      if ((await ccRpc(db, "cc_owner", { p_user: user.id })) !== customer.id)
+        throw new Error("forbidden");
       return customerJson({
         success: true,
-        available: Boolean(settings?.enabled),
-        googleEnabled: Boolean(
-          settings?.enabled &&
-          settings.google_enabled &&
-          config.clientId &&
-          config.clientSecret,
-        ),
-        appleEnabled: Boolean(settings?.enabled && settings.apple_enabled),
-        reminderMinutes: settings?.reminder_minutes ?? 1440,
-        google: integration
-          ? {
-              status: integration.status,
-              delayed: Boolean(integration.last_error_code),
-              enabled:
-                integration.sync_enabled &&
-                Boolean(settings?.enabled && settings.google_enabled),
-              canResume:
-                integration.status === "paused" &&
-                integration.provision_state === "ready",
-              canReplace:
-                integration.provision_state === "uncertain" ||
-                integration.last_error_code === "calendar_missing",
-            }
-          : null,
-        apple: { active: Boolean(sub) },
+        ...(await readCustomerCalendarStatus(db, customer.id, user.id)),
       });
     }
+    const { user, customer, db, config } = await customerCalendarOwner(),
+      settings = await calendarSettings(db, config.environment);
     const body = await customerInput(request),
       allowed = [
+        "confirm-apple",
         "apple",
         "rotate",
         "revoke",
@@ -99,12 +72,33 @@ export async function customerCalendarApi(
     if (Object.keys(body).some((key) => !allowed.includes(key)))
       throw new Error("invalid_request");
     if (
-      ["rotate", "revoke", "disconnect", "replace", "recover"].includes(
-        action,
-      ) &&
+      [
+        "confirm-apple",
+        "rotate",
+        "revoke",
+        "disconnect",
+        "replace",
+        "recover",
+      ].includes(action) &&
       body.confirm !== true
     )
       throw new Error("invalid_request");
+    if (action === "confirm-apple") {
+      if (!settings?.enabled || !settings.apple_enabled)
+        throw new Error("disabled");
+      const { data, error } = await db
+        .from("customer_calendar_subscriptions")
+        .update({ setup_confirmed_at: new Date().toISOString() })
+        .eq("customer_id", customer.id)
+        .eq("bound_profile_id", user.id)
+        .eq("environment", config.environment)
+        .eq("active", true)
+        .select("id")
+        .maybeSingle();
+      if (error) throw new Error("storage");
+      if (!data) throw new Error("not_connected");
+      return customerJson({ success: true });
+    }
     if (action === "apple" || action === "rotate") {
       const { id, token, hash } = (() => {
         const generated = subscriptionToken();

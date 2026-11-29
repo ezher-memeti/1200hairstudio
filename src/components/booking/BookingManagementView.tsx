@@ -1,4 +1,5 @@
 "use client";
+import AppointmentCalendarAction from "@/components/account/AppointmentCalendarAction";
 import { useUiText } from "@/i18n/use-ui-text";
 
 import { useTranslations } from "next-intl";
@@ -135,6 +136,7 @@ export default function BookingManagementView({
             <div className="flex flex-col gap-3 sm:flex-row"><button type="button" disabled={isPending || !selectedDate || !selectedTime} onClick={reschedule} className="min-h-12 border border-accent bg-accent px-6 font-primary text-xs uppercase tracking-[0.18em] text-background disabled:opacity-40">{uiText(isPending ? "Updating..." : "Confirm New Time")}</button><button type="button" disabled={isPending} onClick={() => setMode("summary")} className="min-h-12 border border-border px-6 font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary">{ui("mb52b36b7269f")}</button></div>
           </div>
         )}
+        <AppointmentCalendarAction access={{managementToken:token}} revision={displayBooking.date+displayBooking.time+displayBooking.status} explain/>
         {feedback ? <p className="mt-5 border-t border-border pt-5 font-primary text-sm text-foreground-secondary" role="status">{uiText(feedback)}</p> : null}
       </div>
     </div>
