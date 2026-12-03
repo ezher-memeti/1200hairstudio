@@ -12,7 +12,9 @@ import { getReceiptsForCustomer } from "@/lib/receipts/server";
 import { getMyLoyaltySummary } from "@/lib/loyalty/customer-summary";
 import { getRecurringBookings } from "@/lib/recurring-bookings/service";
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams?: Promise<{ section?: string; calendar?: string }> }) {
+  const query = await searchParams;
+  const initialTab = query?.section === "calendar" || ["connected","authorization","invalid_state","wrong_account","missing_refresh_token","stale_connection","disabled","forbidden","unauthenticated","provisioning_unknown","calendar_missing","ownership_conflict","unavailable"].includes(query?.calendar ?? "") ? "account" : "overview";
   const customer = await ensureCustomerRecord();
   const currentZurich = getCurrentZurichDateTime();
   const [services, bookingSettings, receipts, loyalty, recurringBookings] = await Promise.all([
@@ -54,7 +56,7 @@ export default async function AccountPage() {
       <Header />
       <main className="bg-background">
         <section className="page-container py-12 sm:py-16 lg:py-20">
-          <CustomerAccountView
+          <CustomerAccountView initialTab={initialTab}
             customer={{
               id: customer.id,
               full_name: customer.full_name,
