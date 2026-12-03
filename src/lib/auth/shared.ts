@@ -1,9 +1,6 @@
 export const AUTH_GENERIC_INVALID_CREDENTIALS =
   "Invalid email or password.";
 
-export const AUTH_GENERIC_FORGOT_PASSWORD_RESPONSE =
-  "If an account exists with this email address, a password reset link has been sent.";
-
 export const AUTH_GENERIC_SIGNUP_EXISTS_RESPONSE =
   "An account with this email already exists. Please sign in or reset your password.";
 

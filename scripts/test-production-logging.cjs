@@ -85,12 +85,12 @@ async function test(name, run) { await run(); passed++; console.log('PASS ' + na
           assert(!ts.isDebuggerStatement(node), file + ': debugger statement');
           if (ts.isCallExpression(node) && /^console\./.test(node.expression.getText(source))) {
             const method = node.expression.getText(source);
-            const authAudit = file === 'src/lib/auth/form-handler.ts' && method === 'console.info' && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) && ['[AUTH] Registration attempt: Account already exists','[AUTH] Password reset: Email is sent','[AUTH] Password reset: Account not found'].includes(node.arguments[0].text);
+            const authAudit = file === 'src/lib/auth/form-handler.ts' && method === 'console.info' && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) && ['[AUTH] Registration attempt: Account already exists','[AUTH] Password reset: Recovery request accepted','[AUTH] Password reset: Account not found'].includes(node.arguments[0].text);
             assert(authAudit || ['console.error', 'console.warn'].includes(method), file + ': ' + method);
             logs++;
             assert(ts.isStringLiteral(node.arguments[0]), file + ': dynamic log label');
             for (const arg of [...node.arguments].slice(1)) {
-              if (!alreadySafe.has(file)) assert(ts.isCallExpression(arg) && arg.expression.getText(source) === 'safeLogDetails', file + ': unsanitized log argument');
+              if (!alreadySafe.has(file)) { const authRpcDiagnostic = file === 'src/lib/auth/form-handler.ts' && node.arguments[0].text === '[AUTH] Form request failed' && ts.isCallExpression(arg) && arg.expression.getText(source) === 'authFormFailureDetails' && arg.arguments.map(x=>x.getText(source)).join(',') === 'error,operation,rpc'; assert(authRpcDiagnostic || ts.isCallExpression(arg) && arg.expression.getText(source) === 'safeLogDetails', file + ': unsanitized log argument'); }
               else {
                 assert(ts.isObjectLiteralExpression(arg) && arg.properties.length === 1, file + ': provider warning must have one safe field');
                 const field = arg.properties[0];

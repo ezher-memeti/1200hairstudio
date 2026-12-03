@@ -1094,7 +1094,6 @@
     "m2d04f6d97e1f": "Unable to save email preferences right now.",
     "mbd4ee2f95e02": "Unable to load customer account.",
     "m01126f54afac": "Invalid email or password.",
-    "m67fdc69a6dad": "If an account exists with this email address, a password reset link has been sent.",
     "mdd1e4aa4dbc3": "An account with this email already exists. Please sign in or reset your password.",
     "ma9aad3e8bcd2": "Too many attempts. Please wait a moment and try again.",
     "m85f49c3ef997": "This booking is past or no longer active.",
@@ -2360,5 +2359,11 @@
     "eventIntro": "Your appointment at 1200 HAIRSTUDIO.",
     "serviceLabel": "Service",
     "referenceLabel": "Booking reference"
+  },
+  "authRecovery": {
+    "sent": "A password reset link has been sent to your email address.",
+    "accountNotFound": "No account was found with this email address.",
+    "sendFailed": "We couldn't send the password reset email. Please try again.",
+    "rateLimited": "Please wait before trying again."
   }
 }

@@ -6,10 +6,8 @@ import { useUiText } from "@/i18n/use-ui-text";
 import { useLocale, useTranslations } from "next-intl";
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  AUTH_GENERIC_FORGOT_PASSWORD_RESPONSE,
-  AUTH_RATE_LIMIT_RESPONSE,
   normalizeAuthEmail,
   isValidEmail,
 } from "@/lib/auth/shared";
@@ -23,6 +21,8 @@ export default function PublicForgotPasswordForm() {
   const locale = useLocale();
   const ui = useTranslations("ui");
   const audit = useTranslations("audit");
+  const recovery = useTranslations("authRecovery");
+  const submitting = useRef(false), revision = useRef(0);
 
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -54,27 +54,34 @@ export default function PublicForgotPasswordForm() {
     return () => window.clearInterval(interval);
   }, [cooldownUntil]);
 
+  function startCooldown(seconds:number){setSecondsRemaining(seconds);setCooldownUntil(Date.now()+seconds*1000);}
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(submitting.current || cooldownUntil && cooldownUntil>Date.now())return;
+    const current=revision.current;
     setError("");
     setMessage("");
 
-    if (!isValidEmail(email)) {
-      setError("Enter a valid email address.");
+    const normalizedEmail = normalizeAuthEmail(email);
+    if (!isValidEmail(normalizedEmail) || normalizedEmail.length > 254) {
+      setError(uiText("Enter a valid email address."));
       return;
     }
 
+    submitting.current=true;
     setIsSubmitting(true);
     try {
-      const result = await submitAuthForm("forgot-password", { email: normalizeAuthEmail(email), locale });
-      if (!result.success) {
-        setError(result.code === "rate_limited" ? AUTH_RATE_LIMIT_RESPONSE : "Unable to process your request right now. Please try again.");
-        return;
-      }
-      setMessage(AUTH_GENERIC_FORGOT_PASSWORD_RESPONSE);
-      setCooldownUntil(Date.now() + RESEND_COOLDOWN_SECONDS * 1000);
-    } catch { setError("Unable to process your request right now. Please try again."); }
-    finally { setIsSubmitting(false); }
+      const result = await submitAuthForm("forgot-password", { email: normalizedEmail, locale });
+      if(result.code === "rate_limited"){
+        const retry=result.retryAfterSeconds;
+        startCooldown(typeof retry==='number'&&Number.isFinite(retry)&&retry>0?Math.min(86400,Math.ceil(retry)):RESEND_COOLDOWN_SECONDS);
+      }else if(result.code==='email_sent'||result.code==='account_not_found')startCooldown(RESEND_COOLDOWN_SECONDS);
+      if(current!==revision.current)return;
+      if(result.success&&result.code==='email_sent')setMessage(recovery('sent'));
+      else setError(result.code==='invalid_email'?uiText("Enter a valid email address."):result.code==='account_not_found'?recovery('accountNotFound'):result.code==='email_send_failed'?recovery('sendFailed'):result.code==='rate_limited'?recovery('rateLimited'):uiText("Unable to process your request right now. Please try again."));
+    } catch { if(current===revision.current)setError(uiText("Unable to process your request right now. Please try again.")); }
+    finally { submitting.current=false;setIsSubmitting(false); }
   }
 
   return (
@@ -95,7 +102,7 @@ export default function PublicForgotPasswordForm() {
         <input
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {revision.current++;setEmail(event.target.value);setMessage("");setError("");}}
           required
           autoComplete="email"
           className="w-full border-0 border-b border-border bg-transparent pb-3 font-primary text-base text-foreground outline-none transition-colors placeholder:text-foreground-muted focus:border-foreground-secondary"
@@ -104,10 +111,10 @@ export default function PublicForgotPasswordForm() {
 
       {message ? (
         <p role="status" className="font-primary text-sm text-foreground-secondary">
-          {uiText(message)}
+          {message}
         </p>
       ) : null}
-      {error ? <p role="alert" className="font-primary text-sm text-error">{uiText(error)}</p> : null}
+      {error ? <p role="alert" className="font-primary text-sm text-error">{error}</p> : null}
 
       <div className="flex flex-col gap-4">
         <button

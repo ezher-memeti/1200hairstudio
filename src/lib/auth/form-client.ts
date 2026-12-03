@@ -5,5 +5,5 @@ export async function submitAuthForm(operation: "register" | "forgot-password", 
     method: "POST", credentials: "same-origin", cache: "no-store",
     headers: { "Content-Type": "application/json", "x-auth-form": "1" }, body: JSON.stringify(body),
   });
-  return response.json() as Promise<{ success: boolean; code?: string; hasSession?: boolean }>;
+  return response.json() as Promise<{ success: boolean; code?: string; hasSession?: boolean; retryAfterSeconds?: number }>;
 }

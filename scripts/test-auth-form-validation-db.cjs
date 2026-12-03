@@ -3,10 +3,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=re
 const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
 (async()=>{const db=new PGlite();const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;
- create table auth.users(id uuid primary key default gen_random_uuid(),email text,deleted_at timestamptz);
+ create table auth.users(id uuid primary key default gen_random_uuid(),email text,deleted_at timestamptz);create table public.customers(email text);insert into public.customers values('guest-only@example.invalid');
  insert into auth.users(email) values('EXISTING@example.invalid'),('unconfirmed@example.invalid');insert into auth.users(email,deleted_at) values('deleted@example.invalid',now());`);
+ const preflight=()=>db.exec(fs.readFileSync('supabase/diagnostics/auth-form-rpc-preflight.sql','utf8'));
+ const before=(await preflight()).flatMap(r=>r.rows).find(r=>'budget_rpc' in r);assert.equal(before.budget_rpc,null);assert.equal(before.rate_limit_table,null);
  await db.exec(fs.readFileSync('supabase/migrations/202611250003_auth_form_validation.sql','utf8'));
- for(const [email,expected]of [[' existing@EXAMPLE.invalid ',true],['unconfirmed@example.invalid',true],['nonexistent@example.invalid',false],['deleted@example.invalid',false]])assert.equal((await q('select auth_form_account_exists($1) value',[email]))[0].value,expected);
+ const after=(await preflight()).flatMap(r=>r.rows).find(r=>'budget_rpc' in r);assert.ok(after.budget_rpc);assert.ok(after.account_lookup_rpc);assert.ok(after.rate_limit_table);
+ for(const [name,args,returns]of [['consume_auth_form_budget',['p_action','p_client_hash','p_email_hash'],'integer'],['auth_form_account_exists',['p_email'],'boolean']]){const [signature]=await q("select proargnames,pg_get_function_result(oid) result from pg_proc where pronamespace='public'::regnamespace and proname=$1",[name]);assert.deepEqual(signature.proargnames,args);assert.equal(signature.result,returns);}
+
+ for(const [email,expected]of [[' existing@EXAMPLE.invalid ',true],['unconfirmed@example.invalid',true],['nonexistent@example.invalid',false],['guest-only@example.invalid',false],['deleted@example.invalid',false]])assert.equal((await q('select auth_form_account_exists($1) value',[email]))[0].value,expected);
  for(const role of ['anon','authenticated']){await db.exec(`set role ${role}`);await assert.rejects(q('select auth_form_account_exists($1)',['existing@example.invalid']));await assert.rejects(q('select * from auth_form_limits'));await assert.rejects(q('select consume_auth_form_budget($1,$2,$3)',['register','a'.repeat(64),'b'.repeat(64)]));await db.exec('reset role');}
  const hash=s=>createHash('sha256').update(s).digest('hex');const consume=async(action,client,email)=>(await q('select consume_auth_form_budget($1,$2,$3) wait',[action,hash(client),hash(email)]))[0].wait;
  for(let i=0;i<3;i++)assert.equal(await consume('register','client-a','email-a'),0);assert.ok(await consume('register','client-b','email-a')>0,'email limit spans IPs');

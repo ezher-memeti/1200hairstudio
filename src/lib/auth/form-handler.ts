@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { safeLogDetails } from "@/lib/logging";
+import { authFormFailureDetails, type AuthFormRpc } from "@/lib/auth/form-diagnostics";
 import { isLocale, localizedPath, type Locale } from "@/i18n/config";
 import { getLocalizedSiteUrl, getResetPasswordRedirectUrl } from "./url";
 import { isRateLimitError, isValidEmail, normalizeAuthEmail, validatePassword } from "./shared";
@@ -56,7 +57,18 @@ function duplicate() {
   console.info("[AUTH] Registration attempt: Account already exists");
   return reply({ success: false, code: "account_exists" }, 409);
 }
+function recoveryFailure(error: unknown) {
+  let limited = false;
+  try { limited = isRateLimitError(error as Parameters<typeof isRateLimitError>[0]); } catch { /* Unknown errors stay generic. */ }
+  if (limited) {
+    console.warn("[AUTH] Password reset: Rate limit exceeded", safeLogDetails(error));
+    return reply({ success: false, code: "rate_limited", retryAfterSeconds: 30 }, 429, { "Retry-After": "30" });
+  }
+  console.warn("[AUTH] Password reset: Recovery request failed", safeLogDetails(error));
+  return reply({ success: false, code: "email_send_failed" }, 502);
+}
 export async function handleAuthForm(request: Request, operation: Operation) {
+  let rpc: AuthFormRpc | null = null;
   try {
     let body;
     try { body = await parse(request); } catch (error) {
@@ -72,27 +84,32 @@ export async function handleAuthForm(request: Request, operation: Operation) {
       if (typeof body.fullName !== "string" || !body.fullName.trim() || body.fullName.length > 200 || typeof body.phone !== "string" || !body.phone.trim() || body.phone.length > 80 || typeof body.marketingEmailConsent !== "boolean") return reply({ success: false, code: "invalid_request" }, 400);
     }
     const db = createAdminClient(), hashes = requestHash(request, email);
+    rpc = "consume_auth_form_budget";
     const { data: retry, error: budgetError } = await db.rpc("consume_auth_form_budget", { p_action: operation, p_client_hash: hashes.client, p_email_hash: hashes.email });
     if (budgetError || typeof retry !== "number" || !Number.isFinite(retry) || retry < 0) throw budgetError ?? new Error("unavailable");
-    if (retry > 0) return reply({ success: false, code: "rate_limited" }, 429, { "Retry-After": String(Math.ceil(retry)) });
+    if (retry > 0) {
+      if(operation === "forgot-password") console.warn("[AUTH] Password reset: Rate limit exceeded");
+      return reply({ success: false, code: "rate_limited", ...(operation === "forgot-password" ? {retryAfterSeconds:Math.ceil(retry)} : {}) }, 429, { "Retry-After": String(Math.ceil(retry)) });
+    }
+    rpc = "auth_form_account_exists";
     const { data: exists, error: lookupError } = await db.rpc("auth_form_account_exists", { p_email: email });
     if (lookupError || typeof exists !== "boolean") throw lookupError ?? new Error("unavailable");
+    rpc = null;
     if (operation === "forgot-password") {
       if (!exists) {
         console.info("[AUTH] Password reset: Account not found");
-        return reply({ success: true });
+        return reply({ success: false, code: "account_not_found" }, 404);
       }
       // Existing SSR client persists the PKCE recovery verifier in the browser's response cookies.
       try {
         const supabase = await createClient();
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl(request, body.locale, operation) });
-        if (error) console.warn("[AUTH] Password reset request was not accepted", safeLogDetails(error));
-        else console.info("[AUTH] Password reset: Email is sent");
+        if (error) return recoveryFailure(error);
+        console.info("[AUTH] Password reset: Recovery request accepted");
+        return reply({ success: true, code: "email_sent" });
       } catch (error) {
-        console.warn("[AUTH] Password reset request was not accepted", safeLogDetails(error));
+        return recoveryFailure(error);
       }
-      // Match nonexistent-account responses, including provider errors/rate limits. No existence flag.
-      return reply({ success: true });
     }
     if (exists) return duplicate();
     const supabase = await createClient();
@@ -112,7 +129,7 @@ export async function handleAuthForm(request: Request, operation: Operation) {
     if (!data.user) throw new Error("unavailable");
     return reply({ success: true, hasSession: Boolean(data.session) });
   } catch (error) {
-    console.error("[AUTH] Form request failed", safeLogDetails(error));
+    console.error("[AUTH] Form request failed", authFormFailureDetails(error, operation, rpc));
     return reply({ success: false, code: "unavailable" }, 503);
   }
 }

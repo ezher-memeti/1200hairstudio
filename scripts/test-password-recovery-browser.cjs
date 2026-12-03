@@ -89,14 +89,14 @@ let browser, child;
   assert(await page.locator(`form a[href="/${locale}/login"]`).count());assert(await page.locator(`form a[href="/${locale}/forgot-password"]`).count());
   await page.goto(`${origin}/${locale}/forgot-password`);
   await page.locator('input[type=email]').fill(user.email);await page.locator('form button[type=submit]').click();
-  await page.waitForFunction(()=>!!document.querySelector('form button[disabled]'));
+  await page.locator('form').getByRole('status').filter({hasText:require('../messages/'+locale+'.json').authRecovery.sent}).waitFor();
   for(let i=0;!recovery&&i<100;i++)await delay(50);
   assert.equal(recovery.redirect,`https://1200hairstudio.ch/${locale}/reset-password`);
-  // Nonexistent account gets the identical UI response without a recover request.
+  // Nonexistent account gets a distinct localized error without a recover request.
   const beforeUnknown=recoverRequests;
   await page.goto(`${origin}/${locale}/forgot-password`);
   await page.locator('input[type=email]').fill('missing@example.invalid');await page.locator('form button[type=submit]').click();
-  await page.getByRole('status').filter({hasText:require('../messages/'+locale+'.json').ui.m67fdc69a6dad}).waitFor();
+  await page.getByRole('alert').filter({hasText:require('../messages/'+locale+'.json').authRecovery.accountNotFound}).waitFor();
   assert.equal(recoverRequests,beforeUnknown);
   await page.goto(`${origin}/${locale}/forgot-password`);
   await page.locator('input[type=email]').fill('invalid');
@@ -131,7 +131,7 @@ let browser, child;
     assert.equal(new URL(page.url()).hash,'');assert.equal(new URL(page.url()).search,'');
   }
   assert.deepEqual(errors,[]);await context.close();recovery=null;
-  console.log(`PASS ${mode}/${locale}: new/duplicate registration, private known/unknown recovery, invalid email, canonical redirect, real SDK S256 exchange, form, mocked updateUser, sign-out/login, invalid/expired/used links; no real accounts or emails`);
+  console.log(`PASS ${mode}/${locale}: new/duplicate registration, distinct known/unknown recovery outcomes, invalid email, canonical redirect, real SDK S256 exchange, form, mocked updateUser, sign-out/login, invalid/expired/used links; no real accounts or emails`);
  }
  child.kill('SIGTERM');await new Promise(resolve=>child.once('exit',resolve));child=null;
  }

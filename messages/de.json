@@ -1094,7 +1094,6 @@
     "m2d04f6d97e1f": "Die E-Mail-Einstellungen können derzeit nicht gespeichert werden.",
     "mbd4ee2f95e02": "Das Kundenkonto konnte nicht geladen werden.",
     "m01126f54afac": "Ungültige E-Mail-Adresse oder ungültiges Passwort.",
-    "m67fdc69a6dad": "Falls ein Konto mit dieser E-Mail-Adresse besteht, wurde ein Link zum Zurücksetzen des Passworts gesendet.",
     "mdd1e4aa4dbc3": "Ein Konto mit dieser E-Mail-Adresse besteht bereits. Bitte melde dich an oder setze dein Passwort zurück.",
     "ma9aad3e8bcd2": "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut.",
     "m85f49c3ef997": "Diese Buchung liegt in der Vergangenheit oder ist nicht mehr aktiv.",
@@ -2360,5 +2359,11 @@
     "eventIntro": "Dein Termin bei 1200 HAIRSTUDIO.",
     "serviceLabel": "Dienstleistung",
     "referenceLabel": "Buchungsreferenz"
+  },
+  "authRecovery": {
+    "sent": "Ein Link zum Zurücksetzen deines Passworts wurde an deine E-Mail-Adresse gesendet.",
+    "accountNotFound": "Zu dieser E-Mail-Adresse wurde kein Konto gefunden.",
+    "sendFailed": "Die E-Mail zum Zurücksetzen deines Passworts konnte nicht gesendet werden. Bitte versuche es erneut.",
+    "rateLimited": "Bitte warte, bevor du es erneut versuchst."
   }
 }
