@@ -1,48 +1,669 @@
-// Real component + production CSS, mocked API. No account, Google, Supabase or booking writes.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
-const {build}=require(process.env.ESBUILD_MODULE_PATH||'esbuild');
-const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
-const root=process.cwd(),temp=fs.mkdtempSync(path.join(os.tmpdir(),'1200-calendar-ui-'));
-(async()=>{let browser,server;try{
- await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {NextIntlClientProvider} from 'next-intl';import Calendar from '${root}/src/components/admin/integrations/CalendarIntegration';import SettingsNav,{AdminSettingsHeader} from '${root}/src/components/admin/AdminSettingsNavigation';import en from '${root}/messages/en.json';import de from '${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='de'?de:en} timeZone="Europe/Zurich"><>{!p.has('compact')&&<AdminSettingsHeader/>}<div className={!p.has('compact')?"mt-7 grid min-w-0 gap-7 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10":""}>{!p.has('compact')&&<SettingsNav active="integrations"/>}<div className="min-w-0"><Calendar compact={p.has('compact')} appointmentId={p.has('appointment')?'22222222-2222-4222-8222-222222222222':undefined}/></div></div></></NextIntlClientProvider></React.StrictMode>);`,resolveDir:root,loader:'tsx'},outfile:path.join(temp,'bundle.js'),bundle:true,jsx:'automatic',tsconfig:path.join(root,'tsconfig.json'),plugins:[{name:'navigation-fixture',setup(b){b.onResolve({filter:/^(next\/navigation|next\/link|@\/i18n\/navigation)$/},args=>({path:args.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='next/link'?"export function useLinkStatus(){return {pending:false}}":args.path==='next/navigation'?"export function useSearchParams(){return new URLSearchParams(location.search)}":"import React from 'react';export const Link=({href,children,...rest})=><a href={href} {...rest}>{children}</a>;",loader:'tsx',resolveDir:root}));}}]});
- const buildDir=process.env.CALENDAR_BUILD_DIR||root,cssDir=path.join(buildDir,'.next/static/css');assert(fs.existsSync(cssDir),'Build production CSS first');const css=fs.readdirSync(cssDir,{recursive:true}).filter(x=>x.endsWith('.css')).map(x=>fs.readFileSync(path.join(cssDir,x),'utf8')).join('\n');
- server=http.createServer((req,res)=>{if(req.url==='/bundle.js'){res.setHeader('Content-Type','application/javascript');res.end(fs.readFileSync(path.join(temp,'bundle.js')));}else{res.setHeader('Content-Type','text/html');res.end(`<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}body{background:#0d0d0d;color:#ddd;font-family:Arial;margin:16px}#root{max-width:960px;margin:auto}</style></head><body class="admin-theme"><div id="root"></div><script src="/bundle.js"></script></body></html>`);}});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- const useWebKit=process.env.BROWSER_ENGINE==='webkit',engine=useWebKit?webkit:chromium,executable=useWebKit?process.env.WEBKIT_EXECUTABLE_PATH:process.env.CHROMIUM_EXECUTABLE_PATH;
- browser=await engine.launch({headless:true,...(executable?{executablePath:executable}:{})});const page=await browser.newPage(useWebKit?{isMobile:true,deviceScaleFactor:3}:{}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
- await page.addInitScript(()=>{
- const params=new URLSearchParams(location.search),scenario=params.get('scenario')||'connected';window.__actions=[];window.__reads=0;
- const integration={status:scenario==='reconnect'?'reconnect_required':scenario==='paused'?'paused':'connected',sync_enabled:!['paused','reconnect'].includes(scenario),include_customer_name:false,event_locale:'de',google_account_email:null,google_calendar_id:'synthetic@group.calendar.google.com',google_calendar_name:'1200 HAIRSTUDIO — Appointments',provision_state:scenario==='reconnect'?'uncertain':'ready',last_successful_sync_at:'2026-11-29T10:00:00Z',last_error_code:scenario==='reconnect'?'provisioning_unknown':null};
- const state={success:true,configured:true,environment:'development:synthetic',integration:scenario==='disconnected'?null:integration,pending:scenario==='pending'?3:0,failed:scenario==='failed'?1:0,activity:scenario==='failed'?[{id:'11111111-1111-4111-8111-111111111111',appointment_id:'22222222-2222-4222-8222-222222222222',booking_reference:'SYNTHETIC-1',operation:'reconcile',status:'failed',last_error_code:'provider',updated_at:'2026-11-29T10:00:00Z'}]:[],appointment:params.has('appointment')?{status:scenario==='failed'?'failed':'synced',last_synced_at:'2026-11-29T10:00:00Z',href:'https://calendar.google.com/calendar/event?eid=synthetic'}:undefined};
- window.fetch=async(url,options={})=>{if(options.method==='GET'||!options.method){window.__reads++;return Response.json(state);}const action=url.split('/').at(-1);window.__actions.push({action,body:JSON.parse(options.body),method:options.method,headers:options.headers});if(action==='disconnect')state.integration.status='disconnected';return Response.json({success:true});};
- });
- for(const locale of ['en','de']){
- const m=require('../messages/'+locale+'.json').googleCalendar;
- for(const scenario of ['disconnected','connected','pending','failed','paused','reconnect']){
-  await page.goto(origin+`/?locale=${locale}&scenario=${scenario}`);await page.getByRole('heading',{name:m.heading,exact:true}).waitFor();await page.waitForFunction(()=>window.__reads>=2);assert.equal(await page.getByRole("navigation").getByRole("link",{name:m.heading,exact:true}).getAttribute("href"),"/admin/settings/integrations");assert.equal(await page.getByRole("navigation").getByRole("link",{name:m.heading,exact:true}).getAttribute("aria-current"),"page");
-  for(const width of scenario==='connected'?[320,390,768,1440]:[390]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${locale}/${scenario}/${width} overflow`);if(scenario==='connected')await page.screenshot({path:path.join(temp,`${locale}-${width}.png`),fullPage:true});}
-  assert.equal(await page.locator('a').filter({hasText:m.appleSupport}).getAttribute('rel'),'noopener noreferrer');assert.equal(await page.locator('a').filter({hasText:m.appleSupport}).getAttribute('target'),'_blank');
-  if(scenario==='pending'||scenario==='failed')assert.equal(await page.getByText(m.up_to_date,{exact:true}).count(),0);
-  if(scenario==='connected'){
-   const toggle=page.getByRole('button',{name:m.appleGuide.toggle,exact:true}),guide=page.locator('[id="'+await toggle.getAttribute('aria-controls')+'"]');
-   assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.equal(await guide.getAttribute('inert'),'');assert.equal(await guide.isVisible(),false);
-   assert.equal((await guide.boundingBox())?.height||0,0);
-   await toggle.focus();await page.keyboard.press('Space');assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-   const ios=page.getByRole('tab',{name:m.appleGuide.ios.label,exact:true}),mac=page.getByRole('tab',{name:m.appleGuide.mac.label,exact:true});
-   await ios.waitFor();assert.equal(await ios.getAttribute('aria-selected'),'true');assert.equal(await page.getByRole('tabpanel').locator('li').count(),4);
-   await ios.focus();await page.keyboard.press('ArrowRight');assert.equal(await mac.getAttribute('aria-selected'),'true');assert.equal(await mac.evaluate(el=>el===document.activeElement),true);assert.equal(await page.getByRole('tabpanel').locator('li').count(),3);
-   await page.keyboard.press('Home');assert.equal(await ios.getAttribute('aria-selected'),'true');await page.keyboard.press('End');assert.equal(await mac.getAttribute('aria-selected'),'true');await ios.click();
-   for(const width of [320,375,390,430,768,1024,1440]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:path.join(temp,`${locale}-apple-expanded-${width}.png`),fullPage:true});}
-   assert.equal(await page.getByRole('link',{name:m.googleSupport,exact:true}).getAttribute('href'),'https://calendar.google.com/calendar/syncselect');assert.equal(await page.getByRole('link',{name:m.appleSupport,exact:true}).getAttribute('target'),'_blank');
-   await toggle.click();await page.waitForFunction(id=>document.getElementById(id).getBoundingClientRect().height<1,await toggle.getAttribute('aria-controls'));assert.equal(await toggle.getAttribute('aria-expanded'),'false');await page.keyboard.press('Tab');assert.equal(await guide.evaluate(el=>el.contains(document.activeElement)),false);
-   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await guide.evaluate(el=>getComputedStyle(el).transitionProperty),'none');await toggle.click();await mac.click();
-   await page.reload();await page.waitForFunction(()=>window.__reads>=2);assert.equal(await toggle.getAttribute('aria-expanded'),'false');await toggle.click();assert.equal(await ios.getAttribute('aria-selected'),'true');await toggle.click();await page.emulateMedia({reducedMotion:'no-preference'});
-   assert.equal(await page.evaluate(()=>window.__actions.length),0);
-   const start=await page.evaluate(()=>window.__reads);await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>window.__reads),start); // no polling
-   await page.getByRole('checkbox').nth(1).check();await page.getByRole('button',{name:m.save,exact:true}).click();await page.getByText(m.saved,{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.__actions.filter(x=>x.action==='settings').length),1);assert.equal(await page.evaluate(()=>window.__actions[0].body.includeCustomerName),true);
-   const disconnect=page.getByRole('button',{name:m.disconnect,exact:true});await disconnect.click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog').count(),0);await disconnect.click();await page.getByRole('dialog').getByRole('button',{name:m.confirm,exact:true}).click();await page.getByText(m.disconnected,{exact:true}).first().waitFor();assert.equal(await page.evaluate(()=>window.__actions.filter(x=>x.action==='disconnect').length),1);
+// Real admin Calendar components and production CSS; API/Google/Supabase fully mocked.
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path"),
+  os = require("node:os"),
+  http = require("node:http");
+const { build } = require(process.env.ESBUILD_MODULE_PATH || "esbuild"),
+  { chromium, webkit } = require(
+    process.env.PLAYWRIGHT_MODULE_PATH || "playwright",
+  );
+const root = process.cwd(),
+  temp = fs.mkdtempSync(path.join(os.tmpdir(), "1200-studio-calendar-ui-"));
+(async () => {
+  let browser, server;
+  try {
+    await build({
+      stdin: {
+        contents: `import React from'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Calendar from'${root}/src/components/admin/integrations/CalendarIntegration';import Customer from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import Nav,{AdminSettingsHeader}from'${root}/src/components/admin/AdminSettingsNavigation';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('compact')?<Calendar compact appointmentId="22222222-2222-4222-8222-222222222222"/>:<><AdminSettingsHeader/><div className="mt-7 grid min-w-0 gap-7 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10"><Nav active="integrations"/><div className="min-w-0"><Calendar/><Customer/></div></div></>}</NextIntlClientProvider></React.StrictMode>);`,
+        resolveDir: root,
+        loader: "tsx",
+      },
+      outfile: path.join(temp, "bundle.js"),
+      bundle: true,
+      jsx: "automatic",
+      tsconfig: path.join(root, "tsconfig.json"),
+      plugins: [
+        {
+          name: "nav",
+          setup(b) {
+            b.onResolve(
+              { filter: /^(next\/navigation|next\/link|@\/i18n\/navigation)$/ },
+              (a) => ({ path: a.path, namespace: "mock" }),
+            );
+            b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
+              contents:
+                a.path === "next/navigation"
+                  ? "export const useSearchParams=()=>new URLSearchParams(location.search);"
+                  : a.path === "next/link"
+                    ? "export const useLinkStatus=()=>({pending:false});"
+                    : "import React from'react';export const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;",
+              loader: "tsx",
+              resolveDir: root,
+            }));
+          },
+        },
+      ],
+    });
+    const cssDir = path.join(
+      process.env.CALENDAR_BUILD_DIR || root,
+      ".next/static/css",
+    );
+    assert(fs.existsSync(cssDir), "Build production CSS first");
+    const css = fs
+      .readdirSync(cssDir, { recursive: true })
+      .filter((p) => p.endsWith(".css"))
+      .map((p) => fs.readFileSync(path.join(cssDir, p), "utf8"))
+      .join("\n");
+    server = http.createServer((req, res) => {
+      if (req.url === "/bundle.js") {
+        res.setHeader("Content-Type", "text/javascript");
+        return res.end(fs.readFileSync(path.join(temp, "bundle.js")));
+      }
+      if (req.url === "/style.css") {
+        res.setHeader("Content-Type", "text/css");
+        return res.end(css);
+      }
+      res.end(
+        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main id="root" class="page-container min-w-0 py-6"></main><script src="/bundle.js"></script>',
+      );
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const origin = "http://127.0.0.1:" + server.address().port;
+    browser = await (process.env.WEBKIT === "1" ? webkit : chromium).launch({
+      headless: true,
+    });
+    const page = await browser.newPage({
+        viewport: { width: 390, height: 1000 },
+        isMobile: process.env.WEBKIT === "1" || process.env.MOBILE === "1",
+        hasTouch: process.env.WEBKIT === "1" || process.env.MOBILE === "1",
+      }),
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (e) => {
+      if (e.type() === "error") errors.push(e.text());
+    });
+    await page.addInitScript(() => {
+      const p = new URLSearchParams(location.search),
+        scenario = p.get("scenario") || "connected";
+      window.__actions = [];
+      window.__reads = 0;
+      const integration = {
+        status: ["uncertain", "missing", "reconnect"].includes(scenario)
+          ? "reconnect_required"
+          : scenario === "paused"
+            ? "paused"
+            : scenario === "connecting"
+              ? "connecting"
+              : "connected",
+        sync_enabled: ![
+          "uncertain",
+          "missing",
+          "reconnect",
+          "paused",
+          "connecting",
+        ].includes(scenario),
+        include_customer_name: false,
+        event_locale: "de",
+        google_account_email: null,
+        google_calendar_id:
+          scenario === "uncertain"
+            ? null
+            : "synthetic@group.calendar.google.com",
+        google_calendar_name: "1200 HAIRSTUDIO — Appointments",
+        provision_state: scenario === "uncertain" ? "uncertain" : "ready",
+        last_successful_sync_at: "2026-12-03T10:00:00Z",
+        last_sync_attempt_at: "2026-12-03T10:05:00Z",
+        last_error_code:
+          scenario === "uncertain"
+            ? "provisioning_unknown"
+            : scenario === "missing"
+              ? "calendar_missing"
+              : scenario === "reconnect"
+                ? "authorization"
+                : scenario === "error"
+                  ? "ownership_conflict"
+                  : null,
+      };
+      const state = {
+          success: true,
+          configured: scenario !== "unconfigured",
+          environment: "production",
+          integration: ["disconnected", "unconfigured"].includes(scenario)
+            ? null
+            : integration,
+          pending: scenario === "pending" ? 3 : 0,
+          failed: scenario === "failed" ? 1 : 0,
+          activity:
+            scenario === "failed"
+              ? [
+                  {
+                    id: "11111111-1111-4111-8111-111111111111",
+                    appointment_id: "22222222-2222-4222-8222-222222222222",
+                    booking_reference: "SYNTHETIC",
+                    operation: "reconcile",
+                    status: "failed",
+                    last_error_code: "provider",
+                    updated_at: "2026-12-03T10:00:00Z",
+                  },
+                ]
+              : [],
+          appointment: p.has("compact")
+            ? {
+                status: "failed",
+                last_synced_at: "2026-12-03T10:00:00Z",
+                href: "https://calendar.google.com/calendar/event?eid=synthetic",
+              }
+            : undefined,
+        },
+        customer = {
+          success: true,
+          configured: true,
+          settings: {
+            enabled: true,
+            googleEnabled: false,
+            appleEnabled: true,
+            reminderMinutes: 720,
+          },
+          googleCount: 2,
+          appleCount: 3,
+          pending: 4,
+          failed: 1,
+        };
+      window.fetch = async (url, options = {}) => {
+        const isCustomer = String(url).includes("/customer-calendar/");
+        if (!options.method || options.method === "GET") {
+          window.__reads++;
+          if (!isCustomer && scenario === "apiFailure")
+            return Response.json(
+              { success: false, code: "storage" },
+              { status: 503 },
+            );
+          return Response.json(isCustomer ? customer : state);
+        }
+        const action = String(url).split("/").at(-1),
+          body = JSON.parse(options.body);
+        window.__actions.push({
+          action,
+          body,
+          method: options.method,
+          headers: options.headers,
+          customer: isCustomer,
+        });
+        if (
+          !isCustomer &&
+          scenario === "requestFailure" &&
+          action === "settings"
+        )
+          return Response.json(
+            { success: false, code: "storage" },
+            { status: 409 },
+          );
+        if (isCustomer && action === "settings")
+          customer.settings = { ...body };
+        if (!isCustomer && action === "settings") {
+          if (body.enabled !== undefined) {
+            integration.sync_enabled = body.enabled;
+            integration.status = body.enabled ? "connected" : "paused";
+          }
+          if (body.includeCustomerName !== undefined)
+            integration.include_customer_name = body.includeCustomerName;
+          if (body.locale) integration.event_locale = body.locale;
+        }
+        if (!isCustomer && action === "disconnect") {
+          integration.status = "disconnected";
+          integration.sync_enabled = false;
+        }
+        return Response.json({ success: true });
+      };
+    });
+    for (const locale of ["en", "de"]) {
+      const m = require("../messages/" + locale + ".json").googleCalendar,
+        u = require("../messages/" + locale + ".json").adminCalendarUx,
+        c = require("../messages/" + locale + ".json").customerCalendar;
+      for (const scenario of [
+        "disconnected",
+        "connected",
+        "pending",
+        "failed",
+        "paused",
+        "reconnect",
+        "uncertain",
+        "missing",
+        "error",
+        "connecting",
+        "unconfigured",
+        "requestFailure",
+        "apiFailure",
+      ]) {
+        await page.goto(origin + `/?locale=${locale}&scenario=${scenario}`);
+        await page
+          .getByRole("heading", { name: u.studio, exact: true })
+          .waitFor();
+        await page
+          .getByRole("heading", { name: u.customers, exact: true })
+          .waitFor();
+        await page.waitForFunction(() => window.__reads >= 4);
+        const studio = page.getByRole("region", {
+            name: u.studio,
+            exact: true,
+          }),
+          advanced = studio.locator("details"),
+          customer = page
+            .locator("section")
+            .filter({
+              has: page.getByRole("heading", {
+                name: u.customers,
+                exact: true,
+              }),
+            })
+            .last();
+        assert.equal(await advanced.getAttribute("open"), null);
+        assert.equal(
+          await customer.locator("details").getAttribute("open"),
+          null,
+        );
+        assert.equal(
+          await page
+            .getByRole("navigation")
+            .getByRole("link", { name: m.heading, exact: true })
+            .getAttribute("href"),
+          "/admin/settings/integrations",
+        );
+        assert.equal(
+          await page.evaluate(() => window.__actions.length),
+          0,
+          "loading never writes settings",
+        );
+        assert(
+          !(await studio.innerText()).includes(
+            "synthetic@group.calendar.google.com",
+          ),
+        );
+        if (
+          ["connected", "paused", "pending", "failed", "error"].includes(
+            scenario,
+          )
+        ) {
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.reconnect, exact: true })
+              .count(),
+            0,
+          );
+          assert.equal(
+            await studio
+              .getByRole("link", { name: u.manage, exact: true })
+              .getAttribute("rel"),
+            "noopener noreferrer",
+          );
+        }
+        if (scenario === "disconnected") {
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.connect, exact: true })
+              .getAttribute("href"),
+            "/api/admin/integrations/google-calendar/connect?locale=" + locale,
+          );
+        }
+        if (scenario === "reconnect")
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.reconnect, exact: true })
+              .count(),
+            1,
+          );
+        if (["uncertain", "missing", "error", "failed"].includes(scenario))
+          assert(await studio.getByRole("alert").isVisible());
+        for (const width of scenario === "connected"
+          ? [320, 375, 390, 430, 768, 1024, 1280, 1440]
+          : [320, 390]) {
+          await page.setViewportSize({ width, height: 1000 });
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            `${locale}/${scenario}/${width} overflow`,
+          );
+          if (scenario === "connected")
+            await page.screenshot({
+              path: path.join(temp, `${locale}-${width}.png`),
+              fullPage: true,
+            });
+        }
+        if (scenario === "connected") {
+          const toggle = studio.getByRole("switch", {
+            name: u.automatic,
+            exact: true,
+          });
+          await toggle.uncheck();
+          await page.waitForFunction(() => window.__actions.length === 1);
+          await page.waitForFunction(
+            () => !document.querySelector("[role=switch]").checked,
+          );
+          assert.deepEqual(
+            await page.evaluate(() => window.__actions[0].body),
+            { enabled: false },
+          );
+          await toggle.check();
+          await page.waitForFunction(() => window.__actions.length === 2);
+          assert.deepEqual(
+            await page.evaluate(() => window.__actions[1].body),
+            { enabled: true },
+          );
+          const apple = studio.getByRole("button", {
+            name: u.appleSetup,
+            exact: true,
+          });
+          assert.equal(await apple.getAttribute("aria-expanded"), "false");
+          await apple.focus();
+          await page.keyboard.press("Space");
+          assert.equal(await apple.getAttribute("aria-expanded"), "true");
+          const ios = studio.getByRole("tab", {
+              name: m.appleGuide.ios.label,
+              exact: true,
+            }),
+            mac = studio.getByRole("tab", {
+              name: m.appleGuide.mac.label,
+              exact: true,
+            });
+          assert.equal(await ios.getAttribute("aria-selected"), "true");
+          await ios.focus();
+          await page.keyboard.press("ArrowRight");
+          assert.equal(await mac.getAttribute("aria-selected"), "true");
+          assert.equal(
+            await studio.getByRole("tabpanel").locator("li").count(),
+            3,
+          );
+          await page.keyboard.press("Home");
+          assert.equal(await ios.getAttribute("aria-selected"), "true");
+          for (const width of [320, 390, 768, 1024, 1440]) {
+            await page.setViewportSize({ width, height: 1000 });
+            assert(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            );
+          }
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.googleSupport })
+              .getAttribute("href"),
+            "https://calendar.google.com/calendar/syncselect",
+          );
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.appleSupport })
+              .getAttribute("target"),
+            "_blank",
+          );
+          const region = page.locator(
+            '[id="' + (await apple.getAttribute("aria-controls")) + '"]',
+          );
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          assert.equal(
+            await region.evaluate(
+              (el) => getComputedStyle(el).transitionProperty,
+            ),
+            "none",
+          );
+          await apple.click();
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+          await advanced.locator("summary").click();
+          assert(
+            await studio.getByText(m.lastSync, { exact: true }).isVisible(),
+          );
+          assert(
+            await studio.getByText(u.lastAttempt, { exact: true }).isVisible(),
+          );
+          await advanced
+            .getByRole("checkbox", { name: m.names, exact: true })
+            .check();
+          await advanced.getByRole("combobox").selectOption("en");
+          const before = await page.evaluate(() => window.__actions.length);
+          await advanced
+            .getByRole("button", { name: m.save, exact: true })
+            .evaluate((el) => {
+              el.click();
+              el.click();
+            });
+          await page.waitForFunction(
+            (n) => window.__actions.length === n + 1,
+            before,
+          );
+          assert.deepEqual(
+            await page.evaluate(() => window.__actions.at(-1).body),
+            { includeCustomerName: true, locale: "en" },
+          );
+          assert.equal(
+            await page.evaluate(() => window.__actions.at(-1).method),
+            "PATCH",
+          );
+          assert.equal(
+            await page.evaluate(
+              () => window.__actions.at(-1).headers["x-calendar-admin"],
+            ),
+            "1",
+          );
+          await advanced
+            .getByRole("button", { name: m.sync, exact: true })
+            .click();
+          await studio
+            .getByRole("status")
+            .filter({ hasText: u.queued })
+            .waitFor();
+          await studio
+            .getByRole("button", { name: m.disconnect, exact: true })
+            .click();
+          await page.getByRole("dialog").waitFor();
+          await page.keyboard.press("Escape");
+          assert.equal(await page.getByRole("dialog").isVisible(), false);
+          await studio
+            .getByRole("button", { name: m.disconnect, exact: true })
+            .click();
+          await page
+            .getByRole("dialog")
+            .getByRole("button", { name: m.confirm, exact: true })
+            .click();
+          await studio
+            .getByRole("link", { name: m.connect, exact: true })
+            .waitFor();
+          assert.equal(
+            await page.evaluate(
+              () =>
+                window.__actions.filter((a) => a.action === "disconnect")
+                  .length,
+            ),
+            1,
+          );
+        }
+        if (["uncertain", "missing"].includes(scenario)) {
+          assert.equal(
+            await studio
+              .getByRole("link", { name: m.reconnect, exact: true })
+              .count(),
+            0,
+          );
+          await studio
+            .getByRole("button", { name: u.recoveryOptions, exact: true })
+            .click();
+          assert.equal(await advanced.getAttribute("open"), "");
+          await advanced
+            .getByRole("textbox", { name: m.calendarId, exact: true })
+            .fill("synthetic@group.calendar.google.com");
+          await advanced
+            .getByRole("button", { name: m.recover, exact: true })
+            .click();
+          await page.waitForFunction(() => window.__actions.length === 1);
+          assert.deepEqual(
+            await page.evaluate(() => window.__actions[0].body),
+            {
+              confirm: true,
+              calendarId: "synthetic@group.calendar.google.com",
+            },
+          );
+          await advanced
+            .getByRole("button", { name: m.replace, exact: true })
+            .click();
+          await page.getByRole("dialog").waitFor();
+          assert(
+            await page
+              .getByRole("dialog")
+              .getByText(m.replaceHelp, { exact: true })
+              .isVisible(),
+          );
+          await page.keyboard.press("Escape");
+        }
+        if (scenario === "failed") {
+          await advanced.locator("summary").click();
+          assert(
+            (await advanced
+              .getByText("Reconcile · SYNTHETIC", { exact: true })
+              .count()) || locale === "de",
+          );
+          const retries = advanced.getByRole("button", {
+            name: m.retry,
+            exact: true,
+          });
+          await retries.last().click();
+          await page.waitForFunction(() => window.__actions.length === 1);
+          assert.equal(
+            await page.evaluate(() => window.__actions[0].body.appointmentId),
+            "22222222-2222-4222-8222-222222222222",
+          );
+        }
+        if (scenario === "apiFailure")
+          await studio
+            .getByRole("status")
+            .filter({ hasText: u.unavailable })
+            .waitFor();
+        if (scenario === "requestFailure") {
+          await studio
+            .getByRole("switch", { name: u.automatic, exact: true })
+            .click();
+          await studio
+            .getByRole("status")
+            .filter({ hasText: u.requestFailed })
+            .waitFor();
+          await page.waitForFunction(
+            () =>
+              document.querySelector("[role=switch]").checked &&
+              !document.querySelector("[role=switch]").disabled,
+          );
+          assert.equal(await page.evaluate(() => window.__actions.length), 1);
+          assert.equal(await advanced.getAttribute("open"), null);
+        }
+        if (scenario === "paused") {
+          await studio
+            .getByRole("switch", { name: u.automatic, exact: true })
+            .check();
+          await page.waitForFunction(() => window.__actions.length === 1);
+          assert.deepEqual(
+            await page.evaluate(() => window.__actions[0].body),
+            { enabled: true },
+          );
+        }
+        if (scenario === "connected") {
+          assert.equal(await customer.getByRole("combobox").inputValue(),"720");assert((await customer.getByRole("combobox").boundingBox()).height>=40);
+          assert.equal(
+            await customer
+              .getByRole("checkbox", {
+                name: u.customerSettings.googleEnabled,
+                exact: true,
+              })
+              .isChecked(),
+            false,
+          );
+          await customer
+            .getByRole("checkbox", {
+              name: u.customerSettings.googleEnabled,
+              exact: true,
+            })
+            .check();
+          await customer.getByRole("combobox").selectOption("2880");
+          assert.deepEqual(
+            await customer
+              .getByRole("combobox")
+              .locator("option")
+              .evaluateAll((items) => items.map((i) => i.value)),
+            ["0", "2880", "1440", "720", "120", "60"],
+          );
+          await customer
+            .getByRole("button", { name: c.admin.save, exact: true })
+            .click();
+          await customer
+            .getByRole("status")
+            .getByText(c.admin.saved, { exact: true })
+            .waitFor();
+          assert.deepEqual(
+            await page.evaluate(
+              () =>
+                window.__actions.filter(
+                  (a) => a.customer && a.action === "settings",
+                )[0].body,
+            ),
+            {
+              enabled: true,
+              googleEnabled: true,
+              appleEnabled: true,
+              reminderMinutes: 2880,
+            },
+          );
+          await customer.locator("details > summary").click();
+          await customer
+            .getByText(c.admin.appleCount, { exact: true })
+            .waitFor();
+          await customer
+            .getByRole("button", { name: c.admin.retry, exact: true })
+            .click();
+          await page.waitForFunction(() =>
+            window.__actions.some((a) => a.customer && a.action === "retry"),
+          );
+          await page.waitForFunction(
+            (label) =>
+              [...document.querySelectorAll("button")].some(
+                (b) => b.textContent.trim() === label && !b.disabled,
+              ),
+            c.admin.retry,
+          );
+          const reads = await page.evaluate(() => window.__reads);
+          await page.waitForTimeout(200);
+          assert.equal(await page.evaluate(() => window.__reads), reads);
+        }
+      }
+      await page.goto(origin + `/?locale=${locale}&scenario=failed&compact`);
+      await page
+        .getByRole("link", { name: m.settingsLink, exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: m.retry, exact: true }).click();
+      await page.waitForFunction(() => window.__actions.length === 1);
+      assert.equal(
+        await page.evaluate(() => window.__actions[0].body.appointmentId),
+        "22222222-2222-4222-8222-222222222222",
+      );
+      assert.equal(
+        await page
+          .getByRole("link", { name: m.open, exact: true })
+          .getAttribute("target"),
+        "_blank",
+      );
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS " +
+        (process.env.WEBKIT === "1"
+          ? "mobile WebKit"
+          : process.env.MOBILE === "1"
+            ? "mobile Chromium"
+            : "desktop Chromium") +
+        " actual admin page components EN/DE, 320–1440: Studio/Customer separation, collapsed advanced/statistics, first-click connect/reconnect, pause/resume isolated payloads, unchanged calendars, dialogs/Escape, uncertainty/recovery/replacement safeguards, Apple device/keyboard/reduced-motion guide, bounded activity/retry, customer provider/reminder persistence and compact appointment control. Mock API only, no Google writes. Previews: " +
+        temp,
+    );
+  } finally {
+    await browser?.close();
+    if (server) await new Promise((r) => server.close(r));
   }
- }
- await page.goto(origin+`/?locale=${locale}&scenario=failed&compact&appointment`);await page.getByText(m.failed,{exact:true}).waitFor();assert.equal(await page.getByRole("link",{name:m.settingsLink,exact:true}).getAttribute("href"),"/admin/settings/integrations");const retry=page.getByRole('button',{name:m.retry,exact:true});await retry.click();await page.waitForFunction(()=>window.__actions.length===1);assert.equal(await page.evaluate(()=>window.__actions[0].body.appointmentId),'22222222-2222-4222-8222-222222222222');assert.equal(await page.getByRole('link',{name:m.open,exact:true}).getAttribute('target'),'_blank');
- }
- assert.deepEqual(errors,[]);console.log('PASS real component in '+(useWebKit?'WebKit (mobile emulation)':'Chromium')+': EN/DE disconnected/connected/pending/failed/paused/recovery, 320/390/768/1440 layouts, single action dispatch, preferences, native dialog/Escape, per-appointment retry/links, collapsed Apple guide, device tabs/keyboard/reload/reduced-motion, expanded 320/375/390/430/768/1024/1440 layouts, no polling or browser errors. Previews: '+temp);
- }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

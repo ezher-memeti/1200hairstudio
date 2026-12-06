@@ -43,7 +43,7 @@ const {getSiteUrl,getResetPasswordRedirectUrl,getLocalizedSiteUrl,localizePublic
  for(const locale of ['de','en'])assert.equal(getBookingManagementUrl('synthetic-private-token',locale),`https://1200hairstudio.ch/${locale}/booking/manage/synthetic-private-token`);
  // Render real communication templates while replacing only delivery and settings reads.
  for(const locale of ['de','en']){
-  const business={businessName:'Studio',addressLine:'Synthetic',postalCode:'0000',city:'Test',region:'',country:'Switzerland'};
+  const business={businessName:'Studio',addressLine:'Synthetic',postalCode:'0000',city:'Test',region:'',country:'Switzerland',email:'studio@example.invalid',phone:'+41000000000'};
   const mocks={'@/i18n/notifications':{getNotificationLocale:async()=>locale},'@/lib/admin/runtime-settings':{getRuntimeSettings:async()=>({business,notifications:{senderName:'Studio'}}),getBusinessSettings:async()=>business}};
   const gmail=load('src/lib/email/gmail.ts',mocks,'\nsendCustomerEmail=async m=>{module.exports.lastMessage=m};sendGmailMessage=async m=>{module.exports.lastMessage=m};');
   const details={to:'synthetic@example.invalid',adminEmail:'synthetic@example.invalid',customerName:'Synthetic',serviceName:'Synthetic',startAt:'2026-12-01T10:00:00Z',endAt:'2026-12-01T10:30:00Z',price:25,manageUrl:'http://localhost:3000/booking/manage/synthetic-private-token?keep=yes'};

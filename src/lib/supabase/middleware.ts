@@ -23,8 +23,9 @@ function clearSupabaseAuthCookies(
     .map((cookie) => cookie.name)
     .filter(
       (name) =>
-        name.startsWith("sb-") ||
-        name.includes("supabase-auth-token"),
+        (name.startsWith("sb-") || name.includes("supabase-auth-token")) &&
+        // PKCE verifiers belong to pending authorization, not the stale session.
+        !name.includes("-code-verifier"),
     );
 
   cookieNames.forEach((name) => {
@@ -63,6 +64,14 @@ export async function updateSession(request: NextRequest, initialResponse?: Next
           return cookies;
         },
         setAll(cookiesToSet) {
+          // auth-js also removes all PKCE verifiers when getUser/refresh finds a
+          // stale session. This middleware never exchanges authorization codes:
+          // preserve pending flows; their callback or explicit logout owns cleanup.
+          const cookieCount = cookiesToSet.length;
+          cookiesToSet = cookiesToSet.filter(({ name, options }) =>
+            !(name.includes("-code-verifier") && options.maxAge === 0),
+          );
+          if (cookiesToSet.length !== cookieCount) console.warn("[AUTH] Session cleanup: preserved pending PKCE verifier");
           const startedAt = performance.now();
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           // Forward refreshed cookies into the rewritten server render as well as

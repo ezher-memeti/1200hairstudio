@@ -290,7 +290,7 @@ if(url==="/api/calendar/appointment")return Response.json({success:true,eligible
         }
       }
       await page.goto(origin + `/?locale=${locale}&admin`);
-      await page.getByRole("heading", { name: m.admin.heading }).waitFor();
+      await page.getByRole("heading", { name: require("../messages/"+locale+".json").adminCalendarUx.customers }).waitFor();
       await page.waitForFunction(() => window.__reads >= 2);
       assert.equal(await page.locator("details").getAttribute("open"), null);
       for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
@@ -318,7 +318,7 @@ if(url==="/api/calendar/appointment")return Response.json({success:true,eligible
         await page.evaluate(() => window.__actions[0].method),
         "PATCH",
       );
-      await page.getByText(m.admin.diagnostics, { exact: true }).click();
+      await page.getByText(require("../messages/"+locale+".json").adminCalendarUx.statistics, { exact: true }).click();
       await page
         .getByRole("button", { name: m.admin.retry, exact: true })
         .click();

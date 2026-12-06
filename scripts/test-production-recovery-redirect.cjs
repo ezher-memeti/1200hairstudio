@@ -1,4 +1,5 @@
-// Read-only production UI check. Intercept recovery locally; block every remote mutation.
+// Read-only production UI check. Mock the server form response; block every remote mutation.
+// This checks deployed routing/UI, NOT the server-generated redirect or hosted Auth configuration.
 // This does NOT send recovery mail, verify a real code, or modify a production account.
 const assert = require('node:assert/strict');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
@@ -11,10 +12,11 @@ let checkpoint='launch';
       try {
         await context.route('**/*',async route=>{
           const request=route.request(),url=new URL(request.url());
-          if(request.method()==='POST'&&url.pathname==='/auth/v1/recover'){
-            const target=new URL(url.searchParams.get('redirect_to'));
-            destinations.push({origin:target.origin,path:target.pathname});
-            return route.fulfill({status:200,contentType:'application/json',body:'{}',headers:{'access-control-allow-origin':'https://1200hairstudio.ch'}});
+          if(request.method()==='POST'&&url.pathname==='/api/auth/forgot-password'){
+            const body=request.postDataJSON();
+            assert.equal(body.email,'synthetic@example.invalid');assert.equal(body.locale,locale);
+            destinations.push({origin:url.origin,path:url.pathname,locale:body.locale});
+            return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,code:'email_sent'})});
           }
           if(!['GET','HEAD','OPTIONS'].includes(request.method())){blockedMethods.push({method:request.method(),origin:url.origin,path:url.pathname});return route.abort();}
           return route.continue();
@@ -30,8 +32,12 @@ let checkpoint='launch';
         checkpoint=locale+' checking intercepted redirect';
         console.log('Observed safe destination metadata: '+JSON.stringify(destinations));
         if(!destinations.length)console.log('Blocked mutation metadata: '+JSON.stringify(blockedMethods));
-        assert.deepEqual(destinations,[{origin:'https://1200hairstudio.ch',path:`/${locale}/reset-password`}]);
-        console.log(`PASS deployed ${locale}: intercepted redirectTo = https://1200hairstudio.ch/${locale}/reset-password; Auth request fulfilled locally, no email sent.`);
+        assert.deepEqual(destinations,[{origin:'https://1200hairstudio.ch',path:'/api/auth/forgot-password',locale}]);
+        await page.goto(`https://www.1200hairstudio.ch/${locale}/reset-password`,{waitUntil:'domcontentloaded'});
+        assert.equal(new URL(page.url()).origin,'https://1200hairstudio.ch');assert.equal(new URL(page.url()).pathname,`/${locale}/reset-password`);
+        await page.getByRole('heading',{name:locale==='de'?'Ungültiger oder abgelaufener Link':'Invalid Or Expired Link'}).waitFor();
+        assert.equal(await page.locator('input[type=password]').count(),0,'no recovery proof cannot update a password');
+        console.log(`PASS deployed ${locale}: localized form uses server endpoint (response mocked); www reset URL preserves locale on canonical domain; no-proof reset rejected. No email, code exchange or account mutation.`);
       } finally {await context.close();}
     }
   } finally {await browser.close();}

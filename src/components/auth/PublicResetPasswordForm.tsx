@@ -6,7 +6,7 @@ import { useUiText } from "@/i18n/use-ui-text";
 import { useTranslations } from "next-intl";
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import {
   AUTH_RATE_LIMIT_RESPONSE,
@@ -14,7 +14,7 @@ import {
   validatePassword,
 } from "@/lib/auth/shared";
 import { createClient } from "@/lib/supabase/client";
-import { cleanRecoveryUrl, observePasswordRecovery } from "@/lib/auth/recovery";
+import { cleanRecoveryUrl, logRecoveryFailure, observePasswordRecovery, traceRecovery } from "@/lib/auth/recovery";
 
 export default function PublicResetPasswordForm() {
   const uiText = useUiText();
@@ -22,6 +22,7 @@ export default function PublicResetPasswordForm() {
   const ui = useTranslations("ui");
 
   const router = useRouter();
+  const submitting = useRef(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -34,11 +35,16 @@ export default function PublicResetPasswordForm() {
     const url = new URL(window.location.href);
     return observePasswordRecovery(supabase.auth, url, setStatus, () => {
       window.history.replaceState(window.history.state, "", cleanRecoveryUrl(url));
+      traceRecovery("cleanup");
+    }, reason => {
+      // Fixed reason only: never serialize SDK errors or callback material.
+      logRecoveryFailure(reason);
     });
   }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (status !== "ready" || submitting.current) return;
     setError("");
 
     const passwordError = validatePassword(password);
@@ -52,6 +58,7 @@ export default function PublicResetPasswordForm() {
       return;
     }
 
+    submitting.current = true;
     setStatus("submitting");
     const supabase = createClient();
     const { error: updateError } = await supabase.auth.updateUser({
@@ -64,6 +71,7 @@ export default function PublicResetPasswordForm() {
           ? AUTH_RATE_LIMIT_RESPONSE
           : "Unable to reset your password. The link may have expired.",
       );
+      submitting.current = false;
       setStatus("ready");
       return;
     }
