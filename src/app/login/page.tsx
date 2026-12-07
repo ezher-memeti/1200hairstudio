@@ -14,7 +14,9 @@ export default async function LoginPage({
   const resolvedSearchParams = await searchParams;
   const { user, role } = await getCurrentUserRole();
 
-  if (user) {
+  // Recovery never overwrites an unrelated existing login. Show the requested
+  // sign-in screen after recovery while preserving that independent session.
+  if (user && resolvedSearchParams?.reset !== "success") {
     return await redirect(role === "admin" ? "/admin" : "/account");
   }
 

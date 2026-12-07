@@ -1,3 +1,5 @@
+> Historical incident report: link/PKCE recovery below is superseded by [native OTP recovery](password-recovery-otp.md). Do not use its old deployment instructions for the current application.
+
 # Follow-up: recovery form invalidated after URL cleanup
 
 The earlier fix introduced a specific mistake: both recovery listeners treated every `SIGNED_IN` notification as a different login. The installed Supabase SDK's `_onVisibilityChanged(false)` calls `_recoverAndRefresh()`, which emits `SIGNED_IN` even for the **same** valid session. The early listener erased the recovery proof; the form listener switched an already verified form to `invalid`. This reproduces a successful code exchange followed by URL cleanup and a disappearing form. The previous unit test even labelled the identical session as a “different sign-in” and incorrectly expected invalidation; that assertion is corrected.

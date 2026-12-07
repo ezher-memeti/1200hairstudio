@@ -4,13 +4,13 @@ function load(file,mocks={},extra=""){const mod={exports:{}};const code=ts.trans
 const keys=['GOOGLE_CLIENT_SECRET','NODE_ENV','VERCEL_ENV','NEXT_PUBLIC_VERCEL_ENV','NEXT_PUBLIC_SITE_URL','VERCEL_URL','NEXT_PUBLIC_VERCEL_URL','VERCEL_BRANCH_URL','NEXT_PUBLIC_VERCEL_BRANCH_URL'];
 const saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
 function environment(values,origin){for(const key of keys)delete process.env[key];Object.assign(process.env,values);if(origin)global.window={location:{origin}};else delete global.window;}
-const {getSiteUrl,getResetPasswordRedirectUrl,getLocalizedSiteUrl,localizePublicUrl}=load('src/lib/auth/url.ts');
+const {getSiteUrl,getLocalizedSiteUrl,localizePublicUrl}=load('src/lib/auth/url.ts');
 (async()=>{
  for(const bad of [undefined,'http://localhost:3000','https://127.0.0.1:444','https://www.1200hairstudio.ch','http://1200hairstudio.ch','https://evil.invalid/path','https://user:private@evil.invalid','not a url']){
   environment({NODE_ENV:'production',...(bad?{NEXT_PUBLIC_SITE_URL:bad}:{})},'http://localhost:3999');
   assert.equal(getSiteUrl(),'https://1200hairstudio.ch');
   for(const locale of ['de','en']){
-   assert.equal(getResetPasswordRedirectUrl(locale),`https://1200hairstudio.ch/${locale}/reset-password`);
+   assert.equal(getLocalizedSiteUrl("/forgot-password",locale),`https://1200hairstudio.ch/${locale}/forgot-password`);
    assert.equal(getLocalizedSiteUrl('/login',locale),`https://1200hairstudio.ch/${locale}/login`);
    assert.equal(localizePublicUrl('http://localhost:3000/book?service=synthetic#booking',locale),`https://1200hairstudio.ch/${locale}/book?service=synthetic#booking`);
    assert.equal(localizePublicUrl('https://www.1200hairstudio.ch/de/account',locale),`https://1200hairstudio.ch/${locale}/account`);
@@ -25,7 +25,7 @@ const {getSiteUrl,getResetPasswordRedirectUrl,getLocalizedSiteUrl,localizePublic
  }
  for(const browser of [false,true]){
   environment({NODE_ENV:'production',NEXT_PUBLIC_VERCEL_ENV:'preview',NEXT_PUBLIC_VERCEL_URL:'synthetic-studio.vercel.app',NEXT_PUBLIC_SITE_URL:'http://localhost:3000'},browser?'https://synthetic-studio.vercel.app':undefined);
-  assert.equal(getSiteUrl(),'https://synthetic-studio.vercel.app');assert.equal(getResetPasswordRedirectUrl('en'),'https://synthetic-studio.vercel.app/en/reset-password');
+  assert.equal(getSiteUrl(),'https://synthetic-studio.vercel.app');assert.equal(getLocalizedSiteUrl("/forgot-password",'en'),'https://synthetic-studio.vercel.app/en/forgot-password');
  }
  environment({NODE_ENV:'production',VERCEL_ENV:'preview',VERCEL_URL:'synthetic-studio.vercel.app',NEXT_PUBLIC_SITE_URL:'https://1200hairstudio.ch'});assert.equal(getSiteUrl(),'https://synthetic-studio.vercel.app');
  environment({NODE_ENV:'production',VERCEL_ENV:'preview',NEXT_PUBLIC_SITE_URL:'https://preview.example.invalid/'});assert.equal(getSiteUrl(),'https://preview.example.invalid');

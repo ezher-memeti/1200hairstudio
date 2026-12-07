@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const templates = [
   { type: "confirmation", file: "confirm-signup.html", subject: "Confirm your email | 1200 Hairstudio", variables: ["ConfirmationURL", "SiteURL"], redirect: "/" },
-  { type: "recovery", file: "reset-password.html", subject: "Reset your password | 1200 Hairstudio", variables: ["ConfirmationURL", "SiteURL"], redirect: "/reset-password" },
+  { type: "recovery", file: "reset-password.html", subject: "Your recovery code | 1200 Hairstudio", variables: ["Token", "SiteURL"], redirect: "/reset-password" },
 ];
 const args = process.argv.slice(2);
 assert(args.length === 0 || (args.length === 2 && args[0] === "--preview-dir"), "Usage: node scripts/validate-auth-email-templates.mjs [--preview-dir DIRECTORY]");
@@ -29,11 +29,18 @@ for (const template of templates) {
   const tokens = [...html.matchAll(/{{\s*\.([A-Za-z]+)\s*}}/g)];
   assert.deepEqual([...new Set(tokens.map((match) => match[1]))].sort(), [...template.variables].sort(), `${template.file}: missing or unexpected Supabase variables`);
   assert(!html.replace(/{{\s*\.[A-Za-z]+\s*}}/g, "").replace(/{{ if eq \.Data\.preferred_locale "en" }}|{{ else }}|{{ end }}/g, "").includes("{{"), `${template.file}: unsupported template expression`);
-  assert.equal((html.match(/href="{{ \.ConfirmationURL }}"/g) ?? []).length, 1, `${template.file}: expected exactly one CTA using ConfirmationURL`);
-  assert.equal((html.match(/{{ \.ConfirmationURL }}/g) ?? []).length, 1, `${template.file}: ConfirmationURL must appear only in the CTA href`);
-  assert(!/Button not working|Copy the (?:secure|verification) link|word-break:break-all/i.test(html), `${template.file}: fallback URL sections must not be restored`);
-  assert(html.includes("This private link expires and can be used only once."), `${template.file}: missing security notice`);
-  assert.equal((html.match(/<a\b/g) ?? []).length, 2, `${template.file}: expected only the CTA and business footer links`);
+  if(template.type === "recovery") {
+    assert.equal((html.match(/{{ \.Token }}/g)??[]).length,1,"Recovery needs exactly one native OTP");
+    assert(!/ConfirmationURL|TokenHash|RedirectTo|same browser|href=.*(?:token|recovery)/i.test(html),"No recovery links or browser binding");
+    assert(html.includes("10 minutes")&&html.includes("Never share this code"),"OTP security notice required");
+    assert.equal((html.match(/<a\b/g)??[]).length,1,"Only business footer link remains");
+  } else {
+    assert.equal((html.match(/href="{{ \.ConfirmationURL }}"/g)??[]).length,1,"Signup CTA remains intact");
+    assert.equal((html.match(/{{ \.ConfirmationURL }}/g)??[]).length,1);
+    assert(html.includes("This private link expires and can be used only once."));
+    assert.equal((html.match(/<a\b/g)??[]).length,2);
+  }
+  assert(!/Button not working|Copy the (?:secure|verification) link|word-break:break-all/i.test(html),"No fallback URLs");
   assert(/^<!doctype html>/i.test(html), `${template.file}: missing doctype`);
   assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${template.file}: expected one main heading`);
   assert(!/<(?:script|form|iframe|input|img)\b|\son[a-z]+\s*=|javascript:|@import|display\s*:\s*(?:grid|flex)/i.test(html), `${template.file}: unexpected active content or unsupported layout`);
@@ -50,10 +57,10 @@ for (const template of templates) {
     confirmationUrl.searchParams.set("token", "preview-only-not-a-real-token-".repeat(8));
     confirmationUrl.searchParams.set("type", template.type === "confirmation" ? "signup" : template.type);
     confirmationUrl.searchParams.set("redirect_to", `https://1200.example${template.redirect}`);
-    const values = { ConfirmationURL: confirmationUrl.toString(), SiteURL: "https://1200.example" };
+    const values = { ConfirmationURL: confirmationUrl.toString(), SiteURL: "https://1200.example", Token: "012345" };
     for (const locale of ["de", "en"]) {
     const selected = html.replace(/{{ if eq \.Data\.preferred_locale "en" }}([\s\S]*?){{ else }}([\s\S]*?){{ end }}/g, (_, en, de) => locale === "en" ? en : de);
-    assert(!selected.replace(/{{ \.(?:ConfirmationURL|SiteURL) }}/g, "").includes("{{"), "Unbalanced locale expressions");
+    assert(!selected.replace(/{{ \.(?:ConfirmationURL|SiteURL|Token) }}/g, "").includes("{{"), "Unbalanced locale expressions");
     const preview = selected.replace(/{{\s*\.([A-Za-z]+)\s*}}/g, (_, variable) => escapeHtml(values[variable]));
     await writeFile(resolve(previewDir, `${locale}-${template.file}`), preview);
     }

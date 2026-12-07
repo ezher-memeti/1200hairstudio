@@ -1,4 +1,5 @@
 import "server-only";
+import { checkRecoveryConfiguration, recoveryClient } from "./recovery-session";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -6,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeLogDetails } from "@/lib/logging";
 import { authFormFailureDetails, type AuthFormRpc } from "@/lib/auth/form-diagnostics";
 import { isLocale, localizedPath, type Locale } from "@/i18n/config";
-import { getLocalizedSiteUrl, getResetPasswordRedirectUrl } from "./url";
+import { getLocalizedSiteUrl } from "./url";
 import { isRateLimitError, isValidEmail, normalizeAuthEmail, validatePassword } from "./shared";
 
 type Operation = "register" | "forgot-password";
@@ -47,11 +48,11 @@ function requestHash(request: Request, email: string) {
   const digest = (type: string, value: string) => createHmac("sha256", secret).update(`auth-form:${type}:${value}`).digest("hex");
   return { client: digest("client", client), email: digest("email", email) };
 }
-function redirectUrl(request: Request, locale: Locale, operation: Operation) {
-  const path = operation === "register" ? "/login" : "/reset-password";
+function signupRedirectUrl(request: Request, locale: Locale) {
+  const path = "/login";
   // Preserve the initiating local origin for PKCE, even if local env points at production.
   if (process.env.NODE_ENV === "development") return new URL(localizedPath(path, locale), requestOrigin(request)).href;
-  return operation === "register" ? getLocalizedSiteUrl(path, locale) : getResetPasswordRedirectUrl(locale);
+  return getLocalizedSiteUrl(path, locale);
 }
 function duplicate() {
   console.info("[AUTH] Registration attempt: Account already exists");
@@ -62,7 +63,7 @@ function recoveryFailure(error: unknown) {
   try { limited = isRateLimitError(error as Parameters<typeof isRateLimitError>[0]); } catch { /* Unknown errors stay generic. */ }
   if (limited) {
     console.warn("[AUTH] Password reset: Rate limit exceeded", safeLogDetails(error));
-    return reply({ success: false, code: "rate_limited", retryAfterSeconds: 30 }, 429, { "Retry-After": "30" });
+    return reply({ success: false, code: "rate_limited", retryAfterSeconds: 60 }, 429, { "Retry-After": "60" });
   }
   console.warn("[AUTH] Password reset: Recovery request failed", safeLogDetails(error));
   return reply({ success: false, code: "email_send_failed" }, 502);
@@ -100,10 +101,16 @@ export async function handleAuthForm(request: Request, operation: Operation) {
         console.info("[AUTH] Password reset: Account not found");
         return reply({ success: false, code: "account_not_found" }, 404);
       }
-      // Existing SSR client persists the PKCE recovery verifier in the browser's response cookies.
+      // Recovery OTP uses a stateless server client, never the browser session or PKCE.
+      checkRecoveryConfiguration();
+      rpc="recovery_otp_budget";
+      const {data:budget,error:otpBudgetError}=await db.rpc("recovery_otp_budget",{p_action:"send",p_client_hash:hashes.client,p_email_hash:hashes.email});
+      if(otpBudgetError||!budget||typeof budget.retryAfterSeconds!=="number")throw otpBudgetError??new Error("unavailable");
+      rpc=null;
+      if(budget.retryAfterSeconds>0)return reply({success:false,code:"rate_limited",retryAfterSeconds:budget.retryAfterSeconds},429,{"Retry-After":String(budget.retryAfterSeconds)});
       try {
-        const supabase = await createClient();
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl(request, body.locale, operation) });
+        const supabase = recoveryClient();
+        const { error } = await supabase.auth.resetPasswordForEmail(email);
         if (error) return recoveryFailure(error);
         console.info("[AUTH] Password reset: Recovery request accepted");
         return reply({ success: true, code: "email_sent" });
@@ -115,7 +122,7 @@ export async function handleAuthForm(request: Request, operation: Operation) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({
       email, password: body.password as string,
-      options: { emailRedirectTo: redirectUrl(request, body.locale, operation), data: {
+      options: { emailRedirectTo: signupRedirectUrl(request, body.locale), data: {
         preferred_locale: body.locale, full_name: (body.fullName as string).trim(), phone: (body.phone as string).trim(), marketing_email_consent: body.marketingEmailConsent,
       } },
     });
@@ -133,3 +140,5 @@ export async function handleAuthForm(request: Request, operation: Operation) {
     return reply({ success: false, code: "unavailable" }, 503);
   }
 }
+
+export { parse as parseAuthRequest, requestHash as authRequestHash, reply as authReply };

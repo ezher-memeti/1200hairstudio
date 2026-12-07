@@ -12,6 +12,7 @@ let checkpoint='launch';
       try {
         await context.route('**/*',async route=>{
           const request=route.request(),url=new URL(request.url());
+          if(request.method()==='POST'&&url.pathname==='/api/auth/recovery/status')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,code:'verification_required'})});
           if(request.method()==='POST'&&url.pathname==='/api/auth/forgot-password'){
             const body=request.postDataJSON();
             assert.equal(body.email,'synthetic@example.invalid');assert.equal(body.locale,locale);
@@ -34,8 +35,8 @@ let checkpoint='launch';
         if(!destinations.length)console.log('Blocked mutation metadata: '+JSON.stringify(blockedMethods));
         assert.deepEqual(destinations,[{origin:'https://1200hairstudio.ch',path:'/api/auth/forgot-password',locale}]);
         await page.goto(`https://www.1200hairstudio.ch/${locale}/reset-password`,{waitUntil:'domcontentloaded'});
-        assert.equal(new URL(page.url()).origin,'https://1200hairstudio.ch');assert.equal(new URL(page.url()).pathname,`/${locale}/reset-password`);
-        await page.getByRole('heading',{name:locale==='de'?'Ungültiger oder abgelaufener Link':'Invalid Or Expired Link'}).waitFor();
+        assert.equal(new URL(page.url()).origin,'https://1200hairstudio.ch');assert.equal(new URL(page.url()).pathname,`/${locale}/forgot-password`);
+        await page.getByLabel(require('../messages/'+locale+'.json').recoveryOtp.codeLabel,{exact:true}).waitFor();
         assert.equal(await page.locator('input[type=password]').count(),0,'no recovery proof cannot update a password');
         console.log(`PASS deployed ${locale}: localized form uses server endpoint (response mocked); www reset URL preserves locale on canonical domain; no-proof reset rejected. No email, code exchange or account mutation.`);
       } finally {await context.close();}

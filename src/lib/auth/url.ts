@@ -59,7 +59,3 @@ export function getLocalizedSiteUrl(path: string, locale: string) {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) throw new Error("Invalid site path.");
   return new URL(localizedPath(path, resolveLocale(locale)), getSiteUrl()).href;
 }
-
-export function getResetPasswordRedirectUrl(locale: string = "de") {
-  return getLocalizedSiteUrl("/reset-password", locale);
-}

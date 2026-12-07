@@ -1,3 +1,5 @@
+> Current recovery uses the [native OTP flow](password-recovery-otp.md). Account lookup and original budgets below remain in force; historical PKCE/recovery-link implementation and test descriptions are superseded.
+
 # Registration and recovery validation
 
 ## Changes

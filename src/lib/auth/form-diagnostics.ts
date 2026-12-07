@@ -1,14 +1,15 @@
 import "server-only";
 import { safeLogDetails } from "@/lib/logging";
 
-export type AuthFormRpc = "consume_auth_form_budget" | "auth_form_account_exists";
+export type AuthFormRpc = "consume_auth_form_budget" | "auth_form_account_exists" | "recovery_otp_budget";
 const argumentsByRpc = {
+  recovery_otp_budget: ["p_action", "p_client_hash", "p_email_hash"],
   consume_auth_form_budget: ["p_action", "p_client_hash", "p_email_hash"],
   auth_form_account_exists: ["p_email"],
 } as const;
 // Match only PostgREST's structural function-resolution diagnostics. Arbitrary
 // SQL/provider text can contain submitted values, so it must never be logged.
-const fn = "public\\.(?:consume_auth_form_budget|auth_form_account_exists)";
+const fn = "public\\.(?:consume_auth_form_budget|auth_form_account_exists|recovery_otp_budget)";
 const parameter = "(?:p_action|p_client_hash|p_email_hash|p_email)";
 const parameters = `${parameter}(?:, ?${parameter})*`;
 const call = `${fn}\\((?:${parameters})?\\)`;
