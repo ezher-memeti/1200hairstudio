@@ -1,5 +1,7 @@
 "use server";
 
+import { canonicalContactPhone } from "@/lib/phone";
+
 import { safeLogDetails } from "@/lib/logging";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -54,7 +56,7 @@ export async function updateAdminCustomer(input: {
 
     const fullName = input.fullName.trim();
     const email = input.email.trim().toLowerCase();
-    const phone = input.phone.trim();
+    const phone = canonicalContactPhone(input.phone);
     const notes = input.notes.trim() || null;
 
     if (!fullName) {

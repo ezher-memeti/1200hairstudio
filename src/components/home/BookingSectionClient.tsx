@@ -1,4 +1,5 @@
 "use client";
+import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
 import SmsBookingConsent from "@/components/sms/SmsBookingConsent";
 import AppointmentCalendarAction,{calendarAccessFromManageUrl} from "@/components/account/AppointmentCalendarAction";
 import { bookingCompleted, bookingStarted, resetBookingAnalytics, trackEvent } from "@/lib/analytics/client";
@@ -502,7 +503,7 @@ function DetailsStep({
             <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
               {uiText(label)}
             </span>
-            <input
+            {key === "phone" ? <InternationalPhoneInput value={state.phone} onChange={value=>setState(current=>({...current,phone:value}))} disabled={!canEditDetails}/> : <input
               type={type}
               value={state[key as keyof BookingState] as string}
               onChange={(event) =>
@@ -513,7 +514,7 @@ function DetailsStep({
               }
               disabled={!canEditDetails}
               className="w-full border-0 border-b border-border bg-transparent pb-3 font-primary text-base text-foreground outline-none transition-colors placeholder:text-foreground-muted focus:border-foreground-secondary"
-            />
+            />}
           </label>
         ))}
       </div>

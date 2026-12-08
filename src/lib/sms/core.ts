@@ -1,13 +1,12 @@
-import { parsePhoneNumberFromString, isSupportedCountry, type CountryCode } from "libphonenumber-js/max";
+import { parseContactPhone } from "@/lib/phone";
+import { isSupportedCountry, type CountryCode } from "libphonenumber-js/max";
 import { intlLocale, type Locale } from "@/i18n/config";
 import type { SmsKind } from "./types";
 export {smsKinds,uuidPattern} from "./types";
 export type {SmsKind,SmsMode} from "./types";
 export function allowedCountries(value="CH"):CountryCode[]{const codes=value.split(",").map(x=>x.trim());if(!codes.length||codes.some(x=>!isSupportedCountry(x)))throw new Error("invalid_countries");return codes as CountryCode[];}
 export function normalizeSmsPhone(value:unknown,countries:CountryCode[]=["CH"]):string|null{
- if(typeof value!=="string"||value.length>80||!/^\+?[\d\s()./-]+$/.test(value.trim()))return null;
- const raw=value.trim().replace(/^00/,"+");if(!raw.startsWith("+")&&!/^0[1-9]/.test(raw))return null;
- const phone=parsePhoneNumberFromString(raw,"CH");return phone?.isValid()&&phone.country&&countries.includes(phone.country)?phone.number:null;
+ const phone=parseContactPhone(value);return phone&&countries.includes(phone.country)?phone.number:null;
 }
 export const validSender=(value:string)=>value.length<=11&&/^[A-Za-z0-9 ]+$/.test(value)&&/[A-Za-z]/.test(value)&&value.trim()===value;
 const gsm=new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));

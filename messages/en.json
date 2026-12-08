@@ -2588,7 +2588,28 @@
     },
     "refreshDelivery": "Check delivery status",
     "statusRefreshed": "Provider delivery status checked. Acceptance alone does not confirm delivery.",
-    "remainingAllowance": "Remaining monthly segment allowance"
+    "remainingAllowance": "Remaining monthly segment allowance",
+    "appointmentControls": {
+      "country": "Country calling code",
+      "selectCountry": "Select country",
+      "phone": "Phone number",
+      "send": "Send confirmation SMS",
+      "consent": "The customer has expressly agreed to appointment SMS for this booking. Record this consent.",
+      "checking": "Checking SMS availability…",
+      "reminders": "This controls the immediate confirmation only. Eligible reminders follow the existing SMS settings.",
+      "savePhone": "Save this corrected phone number to the customer record",
+      "queued": "Appointment saved. SMS delivery is processed separately; see SMS history for its outcome.",
+      "reasons": {
+        "SMS_DISABLED": "SMS confirmations are unavailable in this environment or disabled in settings.",
+        "INVALID_PHONE_NUMBER": "Enter a valid international phone number. Select the correct country for an incomplete number.",
+        "UNSUPPORTED_COUNTRY": "SMS is not enabled for this destination country.",
+        "CONSENT_REQUIRED": "Customer SMS consent is required.",
+        "CUSTOMER_OPTED_OUT": "The customer has opted out of SMS. Their preference must be changed by the customer.",
+        "LIVE_TEST_RESTRICTION": "Live SMS is restricted to authorized production test recipients.",
+        "CONFIRMATION_NOT_REQUESTED": "Confirmation SMS was not requested.",
+        "PHONE_CORRECTION_REQUIRED": "Confirm saving the corrected phone number before enabling SMS."
+      }
+    }
   },
   "twilioFinance": {
     "heading": "Twilio SMS finances",

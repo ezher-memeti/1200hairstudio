@@ -1,3 +1,5 @@
+
+import { canonicalContactPhone } from "@/lib/phone";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 
@@ -46,7 +48,7 @@ async function updateExistingCustomer(
   input: ResolveCustomerInput,
 ) {
   const fullName = input.fullName.trim();
-  const phone = input.phone.trim();
+  const phone = canonicalContactPhone(input.phone);
   const updates: Partial<
     Pick<CustomerRecord, "profile_id" | "full_name" | "phone" | "is_registered">
   > = {};
@@ -130,7 +132,7 @@ export async function resolveCustomerByEmail(
       profile_id: input.profileId ?? null,
       full_name: input.fullName.trim(),
       email,
-      phone: input.phone.trim(),
+      phone: canonicalContactPhone(input.phone),
       is_registered: input.isRegistered,
     })
     .select("*")

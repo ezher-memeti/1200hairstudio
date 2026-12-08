@@ -230,3 +230,121 @@ See [Twilio balance, usage and financial reporting](twilio-finance-reporting.md)
 Financial overview refinement: missing aggregate units no longer discard quantities, and ECB time-series carry-in rows no longer invalidate CHF conversion. Confirmed zero usage is distinguished from unavailable data. The overview now uses two-decimal money, localized times and collapsed Advanced Details. See [the investigation and update instructions](twilio-finance-reporting.md#provider-data-and-overview-refinement-2026-12-08). No new SQL, credentials or delivery configuration is required.
 
 The financial PDF now uses an Operating Expenses — SMS Notifications summary and aligned daily table. Current-period cutoffs and zero-revenue N/A margins are shared with Finance/CSV snapshots. The exact December acceptance test and full file/configuration details are documented in [December financial-report completion](twilio-finance-reporting.md#december-financial-report-completion); no new SQL or environment configuration is needed.
+
+## Appointment confirmation controls (incremental rollout)
+
+The admin modal previously supplied only the email option. It did not record SMS
+consent; the database intentionally did not enqueue unconsented notifications.
+Manual Test SMS uses a separate, authorized test-recipient path and therefore
+cannot demonstrate appointment eligibility. An ambiguous historical national
+number also cannot be delivered without a verified country correction.
+
+### Apply and deploy
+
+1. Back up the current function definitions in the usual operator workflow.
+2. If the base SMS schema and automatic-production migration are already applied,
+   apply **only** `supabase/migrations/202612080004_admin_sms_confirmation_controls.sql`
+   in the Supabase SQL editor. It requires `202612080002_sms_automatic_production.sql`.
+   Do not rerun the base table-creation migration. No settings, historical jobs,
+   customer preferences, phone values or financial records are rewritten.
+3. Deploy the matching application revision. Deploy SQL first: old app/public
+   inserts retain `sms_confirmation_requested=true` by default. No historical
+   confirmation backfill is performed. Confirm all functions remain private.
+4. Verify the existing scheduler with the read-only queries below. If not installed,
+   follow the existing Vault setup and apply `supabase/sms-scheduler.sql` once. Its
+   `sms_worker_url` must be the canonical internal SMS endpoint and its shared
+   secret must match `ADMIN_PUSH_JOB_SECRET`. Never display decrypted Vault values.
+5. No new environment variables. To allow Macedonian recipients, explicitly add
+   `MK` to `SMS_ALLOWED_COUNTRY_CODES` alongside `CH` and redeploy. This does not
+   grant consent or bypass `SMS_LIVE_TEST_ONLY` / `SMS_TEST_RECIPIENTS`.
+
+```sql
+-- Read-only; no phone numbers, credentials or request bodies.
+select column_name, data_type from information_schema.columns
+where table_schema='public' and table_name='appointments'
+  and column_name in ('sms_confirmation_requested','sms_consent_recorded_by');
+select enabled, environment, delivery_mode, confirmation, reminder,
+       reminder_minutes, second_reminder, second_minutes, monthly_limit
+from public.sms_settings;
+select jobname, schedule, active from cron.job
+where jobname in ('1200-sms-worker','1200-sms-retention');
+select tgname, tgenabled from pg_trigger
+where tgrelid='public.sms_queue'::regclass and not tgisinternal;
+select name from vault.secrets where name in ('sms_worker_url','admin_push_job_secret');
+select status, provider_error, count(*) from public.sms_queue
+where created_at > now()-interval '24 hours' group by status,provider_error;
+select count(*) as overdue_pending from public.sms_queue
+where status='PENDING' and scheduled_at<now()-interval '5 minutes';
+```
+
+### Semantics and diagnostics
+
+Email and immediate SMS choices are independent. SMS is preselected only after a
+server-side eligibility check finds valid allowed phone, active matching settings
+and an enabled customer SMS preference. New booking-specific consent is unchecked
+and must reflect the customer's actual agreement. It is timestamped with source
+`admin` and the authenticated administrator's profile ID. An explicit customer
+opt-out cannot be overridden here; the customer must change their own preference.
+No global preference is changed by creating an appointment.
+
+The immediate checkbox does not disable eligible reminders. Existing reminder
+intervals, withdrawal checks, caps, leases, callbacks and retired-test exclusions
+remain in force. Only explicitly approved phone corrections are saved to an
+existing customer, after server validation. Bare ambiguous historical values are
+preserved until corrected; selecting North Macedonia converts `71777020` to
+`+38971777020`. New empty inputs default to Switzerland. An unsupported SMS country
+can still be stored as a valid contact number but cannot receive an SMS.
+
+Queue insertion remains in the appointment transaction. `next/server.after()`
+processes only due jobs for that newly committed appointment, after the response.
+Registration/appointment success does not depend on provider success. The existing
+pg_net post-commit wake and minute scheduler recover pending jobs and handle
+reminders; no detached promises are used. Local/preview live customer dispatch is
+blocked, including when local admin Test SMS is enabled. Test SMS stays separate.
+
+SMS history records skipped confirmation decisions (`SMS_DISABLED`,
+`CONFIRMATION_NOT_REQUESTED`, `CONSENT_REQUIRED`, `CUSTOMER_OPTED_OUT`). Invalid and
+unsupported numbers are classified at dispatch as `INVALID_PHONE_NUMBER` /
+`UNSUPPORTED_COUNTRY`; restricted recipients, monthly/recipient caps and provider
+errors retain the existing worker codes. A queue infrastructure failure is logged
+with fixed sanitized labels. If PostgreSQL queue insertion itself fails, its
+existing exception handler preserves the booking and logs SQLSTATE; there may be
+no history row, so inspect those warnings and the scheduler rather than assuming
+an SMS was sent. Provider acceptance is not proof of delivery: only the signed
+callback/provider reconciliation can confirm DELIVERED. Ambiguous provider
+outcomes are never blindly resent.
+
+Verification is synthetic/local (isolated PostgreSQL, mocked Twilio and browser
+HTTP). Hosted scheduler registration, real SMS delivery, physical iPhone and
+installed PWA must be checked by the operator after rollout. Do not create real
+customer notifications just to run the automated suite.
+
+### Files in this change
+
+- `docs/twilio-sms-integration.md`
+- `messages/de.json`
+- `messages/en.json`
+- `package.json`
+- `scripts/test-email-safety.cjs`
+- `scripts/test-sms-appointment-browser.cjs`
+- `scripts/test-sms-appointment-controls.cjs`
+- `src/app/account/actions.ts`
+- `src/app/actions/appointments.ts`
+- `src/app/actions/customers.ts`
+- `src/app/api/admin/sms/appointment-eligibility/route.ts`
+- `src/components/account/CustomerAccountView.tsx`
+- `src/components/admin/AdminAppointmentsView.tsx`
+- `src/components/admin/AdminCustomersView.tsx`
+- `src/components/auth/PublicRegisterForm.tsx`
+- `src/components/forms/InternationalPhoneInput.tsx`
+- `src/components/home/BookingSectionClient.tsx`
+- `src/components/sms/AdminAppointmentSmsControls.tsx`
+- `src/lib/appointments/mutations.ts`
+- `src/lib/auth/form-handler.ts`
+- `src/lib/customers/mutations.ts`
+- `src/lib/phone.ts`
+- `src/lib/sms/appointment.ts`
+- `src/lib/sms/booking.ts`
+- `src/lib/sms/core.ts`
+- `src/lib/sms/worker.ts`
+- `supabase/migrations/202612080004_admin_sms_confirmation_controls.sql`

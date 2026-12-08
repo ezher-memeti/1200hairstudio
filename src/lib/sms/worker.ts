@@ -1,3 +1,4 @@
+import { parseContactPhone } from "@/lib/phone";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,7 +46,7 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
    if(!current)result={status:"SKIPPED",error:"ineligible"};
    else{
     const phone=normalizeSmsPhone(current.phone,c.countries);
-    if(!phone)result={status:"SKIPPED",error:"invalid_recipient"};
+    if(!phone)result={status:"SKIPPED",error:parseContactPhone(current.phone)?"UNSUPPORTED_COUNTRY":"INVALID_PHONE_NUMBER"};
     else if(c.mode==="live"&&c.testOnly&&!c.recipients.includes(phone))result={status:"SKIPPED",error:"test_recipient_not_allowed"};
     else{
      const body=smsText(job.kind as SmsKind,current.start,resolveLocale(current.locale),c.mode==="live"?PRODUCTION_SITE_URL:getSiteUrl()),estimate=smsSegments(body);

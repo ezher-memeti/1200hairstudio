@@ -1,4 +1,5 @@
 "use server";
+import { canonicalContactPhone } from "@/lib/phone";
 
 import { safeLogDetails } from "@/lib/logging";
 import { revalidatePath } from "next/cache";
@@ -83,7 +84,7 @@ export async function removeAccountRecurringAppointment(appointmentId: string) {
 export async function updateCustomerAccount(formData: FormData) {
   try {
     const fullName = (formData.get("fullName") ?? "").toString().trim();
-    const phone = (formData.get("phone") ?? "").toString().trim();
+    const phone = canonicalContactPhone((formData.get("phone") ?? "").toString());
 
     if (!fullName) {
       return { error: "Full name is required." };

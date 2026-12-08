@@ -1,4 +1,5 @@
 "use client";
+import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
 import { Link as LocaleLink } from "@/i18n/navigation";
 
 import { useUiText } from "@/i18n/use-ui-text";
@@ -119,14 +120,7 @@ export default function PublicRegisterForm() {
         <label className="block space-y-3 sm:col-span-2">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
             {ui("m77064d526523")}</span>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            required
-            autoComplete="tel"
-            className="w-full border-0 border-b border-border bg-transparent pb-3 font-primary text-base text-foreground outline-none transition-colors placeholder:text-foreground-muted focus:border-foreground-secondary"
-          />
+          <InternationalPhoneInput value={phone} onChange={setPhone} required />
         </label>
 
         <label className="block space-y-3">

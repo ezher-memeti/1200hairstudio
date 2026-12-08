@@ -10,6 +10,8 @@ function load(relative, mocks) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === "server-only") return {};
     if (name === "@/lib/logging") return load("src/lib/logging.ts", mocks);
+    if (name === "@/lib/phone") return load("src/lib/phone.ts", mocks);
+    if (name === "@/lib/sms/booking") return {scheduleAppointmentSms() {}};
     if (name.startsWith("@/")) return {}; // Unused dependencies of the isolated action.
     return require(name);
   };
@@ -88,6 +90,25 @@ async function test(name, fn) { await fn(); results.push(name); console.log(`PAS
         assert(db.writes.every((table) => table === "appointments"));
       });
     }
+    await test("Admin email/SMS choices stay independent and phone corrections are explicit", async () => {
+      for (const email of [true,false]) for (const sms of [true,false]) {
+        const db=database({profiles:[{id:"admin",role:"admin"}],customers:[{id:"customer",full_name:"Test",email:"test@example.invalid",phone:"71777020"}],appointments:[]});
+        let emails=0,wakes=0;
+        const actions=load("src/app/actions/appointments.ts",{
+          "next/cache":{revalidatePath(){}},"@/lib/supabase/server":{createClient:async()=>db},
+          "@/lib/sms/appointment":{appointmentSmsEligibility:async()=>({eligible:true,canRecordConsent:false,reason:null})},
+          "@/lib/sms/booking":{scheduleAppointmentSms(){wakes++;}},
+          "@/lib/admin/runtime-settings":{getNotificationSettings:async()=>({bookingConfirmationEmail:true})},
+          "@/lib/appointments/mutations":{validateAppointmentRequest:async()=>({service,startAt:"2027-01-02T10:00:00Z",endAt:"2027-01-02T10:30:00Z"})},
+          "@/lib/appointments/management":{createBookingCredentials:()=>({bookingReference:"NEW",managementTokenHash:"HASH",managementToken:"synthetic"}),getBookingManagementUrl:()=>"https://example.invalid"},
+          "@/lib/email/transactional":{sendBookingConfirmationEmail:async()=>{emails++;}},
+        });
+        const input={customerId:"customer",customerName:"Test",customerEmail:"test@example.invalid",customerPhone:"+38971777020",serviceId:"service",dateKey:"2027-01-02",startTime:"10:00",notes:"",sendConfirmationEmail:email,sendConfirmationSms:sms,recordSmsConsent:false};
+        const result=await actions.createAdminAppointment(input);assert.equal(result.error,null);assert.equal(emails,email?1:0);assert.equal(db.tables.appointments[0].sms_confirmation_requested,sms);assert.equal(db.tables.appointments[0].customer_phone,"71777020","no silent historical overwrite");assert.equal(wakes,1);
+        const corrected=await actions.createAdminAppointment({...input,saveCustomerPhone:true});assert.equal(corrected.error,null);assert.equal(db.tables.customers[0].phone,"+38971777020");
+        const invalid=await actions.createAdminAppointment({...input,sendConfirmationSms:"true"});assert.equal(invalid.error,"Invalid notification options.");
+      }
+    });
     await test("Receipt disabled setting blocks PDF generation, sending, and writes", async () => {
       let called = false;
       const finance = load("src/app/actions/finance.ts", {

@@ -1,3 +1,5 @@
+
+import { canonicalContactPhone } from "@/lib/phone";
 import "server-only";
 import { checkRecoveryConfiguration, recoveryClient } from "./recovery-session";
 import { createHmac } from "node:crypto";
@@ -123,7 +125,7 @@ export async function handleAuthForm(request: Request, operation: Operation) {
     const { data, error } = await supabase.auth.signUp({
       email, password: body.password as string,
       options: { emailRedirectTo: signupRedirectUrl(request, body.locale), data: {
-        preferred_locale: body.locale, full_name: (body.fullName as string).trim(), phone: (body.phone as string).trim(), marketing_email_consent: body.marketingEmailConsent,
+        preferred_locale: body.locale, full_name: (body.fullName as string).trim(), phone: canonicalContactPhone(body.phone as string), marketing_email_consent: body.marketingEmailConsent,
       } },
     });
     if (error) {

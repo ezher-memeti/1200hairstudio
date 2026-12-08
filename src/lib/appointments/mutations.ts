@@ -1,3 +1,5 @@
+
+import { canonicalContactPhone } from "@/lib/phone";
 import { recordBookingSmsConsent } from "@/lib/sms/booking";
 import { safeLogDetails } from "@/lib/logging";
 import { publicBookingModeError } from "@/lib/site-mode-booking";
@@ -205,7 +207,7 @@ export async function createAppointment(
     input.lastName ?? "",
   );
 
-  const phone = input.phone?.trim() ?? "";
+  const phone = canonicalContactPhone(input.phone ?? "");
   const email =
     input.email?.trim().toLowerCase() ?? "";
   const notes = input.note?.trim() || null;

@@ -1,5 +1,8 @@
 "use server";
 
+import { scheduleAppointmentSms } from "@/lib/sms/booking";
+import { appointmentSmsEligibility } from "@/lib/sms/appointment";
+import { canonicalContactPhone, parseContactPhone } from "@/lib/phone";
 import { safeLogDetails } from "@/lib/logging";
 import { revalidatePath } from "next/cache";
 import {
@@ -395,6 +398,9 @@ export async function createAdminAppointment(input: {
   startTime: string;
   notes: string;
   sendConfirmationEmail: boolean | string | null | undefined;
+  sendConfirmationSms?: boolean;
+  recordSmsConsent?: boolean;
+  saveCustomerPhone?: boolean;
 }) {
   try {
     const supabase = await requireAdminClient();
@@ -404,6 +410,7 @@ export async function createAdminAppointment(input: {
         : input.sendConfirmationEmail === "on" ||
           input.sendConfirmationEmail === "true" ||
           input.sendConfirmationEmail === "1";
+    if ([input.sendConfirmationSms,input.recordSmsConsent,input.saveCustomerPhone].some(v=>v!==undefined&&typeof v!=="boolean")) return {error:"Invalid notification options.",emailError:null};
     const selectedCustomerId = input.customerId?.trim() || null;
     const { data: selectedCustomer, error: customerLookupError } = selectedCustomerId
       ? await supabase
@@ -426,10 +433,8 @@ export async function createAdminAppointment(input: {
       selectedCustomer?.email ??
       input.customerEmail
     ).trim().toLowerCase();
-    const customerPhone = (
-      selectedCustomer?.phone ??
-      input.customerPhone
-    ).trim();
+    const customerPhone = canonicalContactPhone(selectedCustomer && !input.saveCustomerPhone ? selectedCustomer.phone ?? "" : input.customerPhone);
+    if (input.saveCustomerPhone && !parseContactPhone(customerPhone)) return {error:"Enter a valid international phone number.",emailError:null};
     const notes = input.notes.trim() || null;
 
     if (!input.serviceId || !input.dateKey || !input.startTime) {
@@ -466,6 +471,20 @@ export async function createAdminAppointment(input: {
       appointmentCustomerId = customer.id;
     }
 
+    let smsReason: string|null = input.sendConfirmationSms ? null : "CONFIRMATION_NOT_REQUESTED";
+    let recordConsent = false;
+    if (input.sendConfirmationSms || input.recordSmsConsent) {
+      try {
+        const eligibility=await appointmentSmsEligibility(appointmentCustomerId,customerPhone);
+        recordConsent=input.recordSmsConsent===true&&eligibility.canRecordConsent;
+        smsReason=eligibility.eligible||recordConsent?null:eligibility.reason;
+      } catch(error) { console.warn("SMS APPOINTMENT ELIGIBILITY FAILED",safeLogDetails(error));smsReason="QUEUE_PROCESSING_FAILED"; }
+    }
+    if (selectedCustomer && input.saveCustomerPhone && customerPhone!==selectedCustomer.phone) {
+      const {error}=await supabase.from("customers").update({phone:customerPhone}).eq("id",selectedCustomer.id);
+      if(error)return {error:"Unable to save the corrected phone number.",emailError:null};
+    }
+
     const servicePrice = Number(validation.service.price);
     if (!Number.isFinite(servicePrice) || servicePrice < 0) {
       console.error("ADMIN APPOINTMENT SERVICE PRICE ERROR", safeLogDetails({ serviceId: validation.service.id }));
@@ -480,6 +499,8 @@ export async function createAdminAppointment(input: {
         customer_id: appointmentCustomerId,
         service_id: validation.service.id,
         booking_source: "admin",
+        sms_confirmation_requested: input.sendConfirmationSms === true,
+        sms_opt_in: recordConsent,
         customer_name: customerName,
         customer_email: customerEmail || null,
         customer_phone: customerPhone || null,
@@ -527,6 +548,7 @@ export async function createAdminAppointment(input: {
     }
 
     let emailError: string | null = null;
+    scheduleAppointmentSms(createdAppointment.id);
     let emailStatus: "sent" | "failed" | "skipped" = "skipped";
 
     if (sendConfirmation && customerEmail && (await getNotificationSettings()).bookingConfirmationEmail) {
@@ -560,6 +582,7 @@ export async function createAdminAppointment(input: {
       error: null,
       emailError,
       emailStatus,
+      smsReason,
       appointmentId: createdAppointment.id,
       bookingReference: createdAppointment.booking_reference,
     };

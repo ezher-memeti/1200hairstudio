@@ -2588,7 +2588,28 @@
     },
     "refreshDelivery": "Zustellstatus prüfen",
     "statusRefreshed": "Anbieterstatus geprüft. Die Annahme allein bestätigt keine Zustellung.",
-    "remainingAllowance": "Verbleibendes monatliches Segmentkontingent"
+    "remainingAllowance": "Verbleibendes monatliches Segmentkontingent",
+    "appointmentControls": {
+      "country": "Ländervorwahl",
+      "selectCountry": "Land wählen",
+      "phone": "Telefonnummer",
+      "send": "Bestätigungs-SMS senden",
+      "consent": "Der Kunde hat Termin-SMS für diese Buchung ausdrücklich zugestimmt. Diese Einwilligung erfassen.",
+      "checking": "SMS-Verfügbarkeit wird geprüft…",
+      "reminders": "Diese Auswahl betrifft nur die sofortige Bestätigung. Berechtigte Erinnerungen folgen den bestehenden SMS-Einstellungen.",
+      "savePhone": "Diese korrigierte Telefonnummer im Kundendatensatz speichern",
+      "queued": "Termin gespeichert. Der SMS-Versand erfolgt separat; das Ergebnis findest du im SMS-Verlauf.",
+      "reasons": {
+        "SMS_DISABLED": "SMS-Bestätigungen sind in dieser Umgebung nicht verfügbar oder in den Einstellungen deaktiviert.",
+        "INVALID_PHONE_NUMBER": "Gib eine gültige internationale Telefonnummer ein. Wähle bei einer unvollständigen Nummer das richtige Land.",
+        "UNSUPPORTED_COUNTRY": "SMS ist für dieses Zielland nicht aktiviert.",
+        "CONSENT_REQUIRED": "Die SMS-Einwilligung des Kunden ist erforderlich.",
+        "CUSTOMER_OPTED_OUT": "Der Kunde hat SMS abgewählt. Die Einstellung muss vom Kunden selbst geändert werden.",
+        "LIVE_TEST_RESTRICTION": "Live-SMS ist auf autorisierte Testempfänger in Produktion beschränkt.",
+        "CONFIRMATION_NOT_REQUESTED": "Keine Bestätigungs-SMS angefordert.",
+        "PHONE_CORRECTION_REQUIRED": "Bestätige das Speichern der korrigierten Telefonnummer, bevor du SMS aktivierst."
+      }
+    }
   },
   "twilioFinance": {
     "heading": "Twilio SMS-Finanzen",

@@ -1,4 +1,6 @@
 "use client";
+import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
+import AdminAppointmentSmsControls from "@/components/sms/AdminAppointmentSmsControls";
 import CalendarIntegration from "@/components/admin/integrations/CalendarIntegration";
 import { isPushId } from "@/lib/push/preferences";
 import { getZurichDateKeyFromIso } from "@/lib/appointments/date-utils";
@@ -14,7 +16,7 @@ import { useUiText } from "@/i18n/use-ui-text";
 import { useTranslations } from "next-intl";
 
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
@@ -103,6 +105,9 @@ type CreateFormState = {
   startTime: string;
   notes: string;
   sendConfirmationEmail: boolean;
+  sendConfirmationSms: boolean;
+  recordSmsConsent: boolean;
+  saveCustomerPhone: boolean;
 };
 
 type EditFormState = {
@@ -344,6 +349,7 @@ export default function AdminAppointmentsView({
     startTime: "",
     notes: "",
     sendConfirmationEmail: true,
+      sendConfirmationSms: false, recordSmsConsent: false, saveCustomerPhone: false,
   });
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [createFeedback, setCreateFeedback] = useState("");
@@ -511,6 +517,7 @@ export default function AdminAppointmentsView({
       startTime: "",
       notes: "",
       sendConfirmationEmail: true,
+      sendConfirmationSms: false, recordSmsConsent: false, saveCustomerPhone: false,
     });
     setAvailableSlots([]);
     setSlotsError("");
@@ -648,6 +655,7 @@ export default function AdminAppointmentsView({
       startTime: "",
       notes: "",
       sendConfirmationEmail: true,
+      sendConfirmationSms: false, recordSmsConsent: false, saveCustomerPhone: false,
     });
     setAvailableSlots([]);
     setSlotsError("");
@@ -762,6 +770,7 @@ export default function AdminAppointmentsView({
       startTime: "",
       notes: "",
       sendConfirmationEmail: true,
+      sendConfirmationSms: false, recordSmsConsent: false, saveCustomerPhone: false,
     });
     setAvailableSlots([]);
     setSlotsError("");
@@ -775,6 +784,7 @@ export default function AdminAppointmentsView({
       customerName: customer.full_name,
       customerEmail: customer.email,
       customerPhone: customer.phone,
+      saveCustomerPhone: false, sendConfirmationSms: false, recordSmsConsent: false,
     }));
   }
 
@@ -805,6 +815,9 @@ export default function AdminAppointmentsView({
     setRemoveFeedback("");
   }
 
+  const smsText = useTranslations("sms.appointmentControls");
+  const updateSmsChoice = useCallback((choice:{sendConfirmationSms:boolean;recordSmsConsent:boolean}) => setCreateForm(current=>({...current,...choice})),[]);
+
   function submitCreateAppointment() {
     startCreateTransition(async () => {
       setCreateFeedback("");
@@ -819,6 +832,9 @@ export default function AdminAppointmentsView({
         startTime: createForm.startTime,
         notes: createForm.notes,
         sendConfirmationEmail: createForm.sendConfirmationEmail,
+        sendConfirmationSms: createForm.sendConfirmationSms,
+        recordSmsConsent: createForm.recordSmsConsent,
+        saveCustomerPhone: createForm.saveCustomerPhone,
       });
 
       if (result.error) {
@@ -835,6 +851,7 @@ export default function AdminAppointmentsView({
               ? "Appointment created. Confirmation email skipped because no customer email was available."
               : "Appointment created. Confirmation email was not sent.",
       );
+      setFeedback(smsText("queued") + (result.smsReason && ["SMS_DISABLED","INVALID_PHONE_NUMBER","UNSUPPORTED_COUNTRY","CONSENT_REQUIRED","CUSTOMER_OPTED_OUT","LIVE_TEST_RESTRICTION","CONFIRMATION_NOT_REQUESTED"].includes(result.smsReason) ? ` ${smsText(`reasons.${result.smsReason}`)}` : ""));
       closeCreateModal();
       router.refresh();
     });
@@ -1757,14 +1774,7 @@ export default function AdminAppointmentsView({
                   <label className="space-y-2">
                     <span className="font-admin-primary text-[11px] uppercase tracking-[0.2em] text-foreground-muted">
                       {ui("m268cb76567b5")}</span>
-                    <input
-                      type="tel"
-                      placeholder={ui("mfce04b27cbd2")} value={createForm.customerPhone}
-                      onChange={(event) =>
-                        setCreateForm((current) => ({ ...current, customerPhone: event.target.value }))
-                      }
-                      className="w-full border border-border bg-transparent px-4 py-3 font-admin-primary text-sm text-foreground outline-none transition-colors focus:border-foreground-secondary"
-                    />
+                    <InternationalPhoneInput key={createForm.customerId ?? "guest"} value={createForm.customerPhone} onChange={value => setCreateForm(current => ({...current,customerPhone:value}))} />
                   </label>
                 </div>
               </div>
@@ -1823,6 +1833,9 @@ export default function AdminAppointmentsView({
                   <span className="font-admin-primary text-sm uppercase tracking-[0.18em] text-foreground-secondary">
                     {ui("m0f23e14aab75")}</span>
                 </label>
+
+                {createForm.customerId && createForm.customerPhone !== customers.find(c=>c.id===createForm.customerId)?.phone && <label className="flex items-start gap-3 text-xs text-foreground-secondary"><input type="checkbox" checked={createForm.saveCustomerPhone} onChange={e=>setCreateForm(current=>({...current,saveCustomerPhone:e.target.checked}))} className="mt-1 h-4 w-4 accent-[var(--accent)]"/>{smsText("savePhone")}</label>}
+                <AdminAppointmentSmsControls customerId={createForm.customerId} phone={createForm.customerPhone} phoneCorrectionRequired={!!createForm.customerId && !createForm.saveCustomerPhone && createForm.customerPhone !== customers.find(c=>c.id===createForm.customerId)?.phone} onChange={updateSmsChoice}/>
 
                 {createFeedback ? (
                   <div className="border border-border bg-background/35 px-4 py-3">
