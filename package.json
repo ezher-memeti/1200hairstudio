@@ -35,12 +35,19 @@
     "test:customer-calendar-ui": "node scripts/test-customer-calendar-browser.cjs",
     "test:customer-calendar-routing": "node scripts/test-customer-calendar-routing.cjs",
     "test:customer-calendar-ux-ui": "node scripts/test-customer-calendar-ux-browser.cjs",
-    "test:forgot-password-ui": "node scripts/test-forgot-password-feedback-browser.cjs"
+    "test:forgot-password-ui": "node scripts/test-forgot-password-feedback-browser.cjs",
+    "test:sms": "node scripts/test-sms.cjs && node scripts/test-sms-worker.cjs && node scripts/test-sms-api.cjs && node scripts/test-sms-local-live.cjs",
+    "test:sms-db": "node scripts/test-sms-db.cjs && node scripts/test-sms-production.cjs && node scripts/test-sms-retirement-db.cjs",
+    "test:sms-ui": "node scripts/test-sms-browser.cjs",
+    "test:twilio-finance": "node scripts/test-twilio-finance.cjs && node scripts/test-twilio-finance-reports.cjs && node scripts/test-twilio-finance-december.cjs",
+    "test:twilio-finance-db": "node scripts/test-twilio-finance-db.cjs",
+    "test:twilio-finance-ui": "node scripts/test-twilio-finance-browser.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "googleapis": "178.1.1",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.32.0",
     "mapbox-gl": "^3.29.0",
     "next": "15.5.28",
@@ -50,6 +57,7 @@
     "react-dom": "18.3.1",
     "resend": "^6.24.0",
     "sharp": "^0.35.5",
+    "twilio": "^6.4.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

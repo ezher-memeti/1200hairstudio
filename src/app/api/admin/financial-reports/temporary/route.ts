@@ -1,3 +1,5 @@
+import { readReportPreview } from "@/lib/twilio-finance/report-snapshots";
+import { getTranslations } from "next-intl/server";
 import { safeLogDetails } from "@/lib/logging";
 import { requestLocale } from "@/i18n/http";
 import { textFor } from "@/i18n/text";
@@ -21,7 +23,8 @@ export async function GET(request: Request) {
       groupBy: params.get("groupBy") ?? "",
     });
     const settings = await getRuntimeSettings();
-    const snapshot = await calculateFinancialReport(supabase, input, settings);
+    const previewId=params.get("previewId");
+    const snapshot = previewId?await readReportPreview(user.id,previewId,input):await calculateFinancialReport(supabase, input, settings);
     const bounds = reportUtcBounds(input.startDate, input.endDate);
     const report: FinancialReportRecord = {
       id: "temporary",
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
     return new Response("Choose PDF or CSV format.", { status: 400 });
   } catch (error) {
     console.error("TEMPORARY FINANCIAL REPORT EXPORT ERROR", safeLogDetails(error));
+    if(error instanceof Error&&error.message==="financial_preview_expired")return new Response((await getTranslations({locale,namespace:"twilioFinance"}))("previewExpired"),{status:409});
     return new Response("The temporary report could not be generated.", { status: 400 });
   }
 }

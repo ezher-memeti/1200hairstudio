@@ -137,7 +137,7 @@ export async function saveAppointmentReminderSettings(input: AppointmentReminder
       appointment_reminders_enabled: input.enabled,
       appointment_reminder_hours_before: input.hoursBefore,
       appointment_reminder_email_enabled: input.emailEnabled,
-      appointment_reminder_whatsapp_enabled: input.whatsappEnabled,
+      appointment_reminder_whatsapp_enabled: false,
     };
     const { data: existing, error: loadError } = await supabase.from("notification_settings").select("id").limit(1).maybeSingle();
     if (loadError) throw new Error("Unable to load reminder settings.");

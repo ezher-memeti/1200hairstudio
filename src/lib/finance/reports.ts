@@ -1,3 +1,9 @@
+import { appendSmsExpensePages } from "@/lib/twilio-finance/pdf";
+import { expenseSummary } from "@/lib/twilio-finance/reporting";
+import financeEn from "../../../messages/en.json";
+import financeDe from "../../../messages/de.json";
+import { getTwilioExpense } from "@/lib/twilio-finance/service";
+import { operatingResult, decimal, type TwilioExpense } from "@/lib/twilio-finance/model";
 import { reportRowLabel } from "@/i18n/format";
 export { reportRowLabel } from "@/i18n/format";
 import { textFor } from "@/i18n/text";
@@ -76,6 +82,7 @@ export function normalizeFinancialReportRecord(report: FinancialReportRecord): F
   const periodType: FinancialReportPeriodType = ["daily", "weekly", "monthly", "yearly", "custom"].includes(periodTypeValue) ? periodTypeValue as FinancialReportPeriodType : "custom";
   const snapshot: FinancialReportSnapshot = {
     version: 2,
+    ...(report.snapshot?.communicationExpense?{communicationExpense:report.snapshot.communicationExpense,operating:report.snapshot.operating}:{}),
     businessName: safeText(rawSnapshot.businessName) || "1200 Hairstudio",
     address: [safeText((rawSnapshot.address as unknown[] | undefined)?.[0]) || "Schulstrasse 2", safeText((rawSnapshot.address as unknown[] | undefined)?.[1]) || "8599 Salmsach, Thurgau"],
     periodType,
@@ -97,6 +104,7 @@ export async function calculateFinancialReport(
   supabase: SupabaseClient,
   input: { periodType: FinancialReportPeriodType; startDate: string; endDate: string; groupBy: FinancialReportGrouping },
   settings?: { business: BusinessSettings; finance: FinanceSettings },
+  suppliedExpense?: TwilioExpense,
 ): Promise<FinancialReportSnapshot> {
   const bounds = reportUtcBounds(input.startDate, input.endDate);
   const [{ data: appointments, error: appointmentError }, { data: payments, error: paymentError }, { data: sales, error: salesError }] = await Promise.all([
@@ -154,7 +162,9 @@ export async function calculateFinancialReport(
   const business = settings?.business;
   const addressLine = business?.addressLine.trim() || "Schulstrasse 2";
   const locality = [business?.postalCode, business?.city, business?.region].filter(Boolean).join(" ") || "8599 Salmsach, Thurgau";
-  return { version: 2, businessName: business?.businessName.trim() || "1200 Hairstudio", address: [addressLine, locality], periodType: input.periodType, periodStartDate: input.startDate, periodEndDate: input.endDate, groupBy: input.groupBy, currency: settings?.finance.currency ?? "CHF", totals, rows: sortedRows };
+  const communicationExpense=suppliedExpense??await getTwilioExpense(input.startDate,input.endDate);
+  const operating=operatingResult(totals.netRevenue,communicationExpense);
+  return { version: 2, communicationExpense,operating, businessName: business?.businessName.trim() || "1200 Hairstudio", address: [addressLine, locality], periodType: input.periodType, periodStartDate: input.startDate, periodEndDate: input.endDate, groupBy: input.groupBy, currency: settings?.finance.currency ?? "CHF", totals, rows: sortedRows };
 }
 
 const chf = (value: unknown) => `CHF ${safeMoney(value).toFixed(2)}`;
@@ -216,6 +226,7 @@ export async function generateFinancialReportPdf(report: FinancialReportRecord, 
       y -= 18;
     });
   }
+  appendSmsExpensePages(document,report,locale,{regular,bold});
   return document.save();
 }
 
@@ -226,5 +237,8 @@ export function generateFinancialReportCsv(report: FinancialReportRecord, locale
   const headers = [t("Period"), ...columns.map((column) => t(column.label))];
   const rows = [{ key: "TOTAL", ...report.snapshot.totals }, ...report.snapshot.rows.map(({ key, label: _label, ...values }) => ({ key, ...values }))];
   const metadata = [[t("Business"), report.snapshot.businessName], [t("Address"), report.snapshot.address.filter(Boolean).join(", ")], [t("Currency"), report.snapshot.currency], []];
-  return [...metadata, headers, ...rows.map((row) => [safeText(row.key), ...columns.map((column) => safeMoney(row[column.key]))])].map((row) => row.map((cell) => `"${safeText(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
+  const labels=locale==="de"?financeDe.twilioFinance:financeEn.twilioFinance,ft=(key:string)=>labels[key as keyof typeof labels]??key;
+  const e=report.snapshot.communicationExpense;
+  const expenseRows=e?[[],[ft("operatingSection")],...expenseSummary(e,report.snapshot.operating,ft),[],[ft("date"),ft("category"),ft("original"),ft("currency"),ft("chf"),ft("rate"),ft("rateDate"),ft("source"),ft("status"),ft("synced")],...[...e.lines].sort((a,b)=>a.date.localeCompare(b.date)||a.currency.localeCompare(b.currency)).map(line=>[line.date,ft("categoryName"),line.original,line.currency,line.chf??ft("unavailable"),line.rate??ft(decimal(line.original)===0n?"notRequired":"unavailable"),line.rateDate??ft(decimal(line.original)===0n?"notRequired":"unavailable"),line.rateSource??ft(decimal(line.original)===0n?"notRequired":"unavailable"),ft(e.status),e.syncedAt??ft("unavailable")])]:[];
+  return [...metadata, headers, ...rows.map((row) => [safeText(row.key), ...columns.map((column) => safeMoney(row[column.key]))]),...expenseRows].map((row) => row.map((cell) => `"${safeText(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
 }

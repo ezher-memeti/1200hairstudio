@@ -1,3 +1,4 @@
+import { recordBookingSmsConsent } from "@/lib/sms/booking";
 import { safeLogDetails } from "@/lib/logging";
 import { publicBookingModeError } from "@/lib/site-mode-booking";
 import { getLocale } from "next-intl/server";
@@ -48,6 +49,7 @@ export type AppointmentRequestInput = {
   email?: string;
   phone?: string;
   marketingEmailConsent?: boolean;
+  smsConsent?: boolean;
   promotionId?: string;
   loyaltyRewardId?: string;
 };
@@ -245,6 +247,7 @@ export async function createAppointment(
     const { data: createdAppointment, error: insertError } = await adminSupabase
       .from("appointments")
       .insert({
+        sms_opt_in: input.smsConsent === true,
         booking_locale: resolveLocale(await getLocale()),
         customer_id: customer.id,
         service_id: service.id,
@@ -287,6 +290,7 @@ export async function createAppointment(
     }
 
     await setGuestBookingCookie(credentials.managementToken);
+    await recordBookingSmsConsent(createdAppointment.id, input.smsConsent === true);
 
     if (input.marketingEmailConsent) {
       try {
@@ -378,6 +382,7 @@ export async function createAppointment(
     const { data: createdAppointment, error: guestAppointmentError } = await adminSupabase
       .from("appointments")
       .insert({
+        sms_opt_in: input.smsConsent === true,
         booking_locale: resolveLocale(await getLocale()),
         customer_id: guestCustomerId,
         service_id: service.id,
@@ -419,6 +424,7 @@ export async function createAppointment(
     }
 
     await setGuestBookingCookie(credentials.managementToken);
+    await recordBookingSmsConsent(createdAppointment.id, input.smsConsent === true);
 
     const emailDetails = {
       to: email,

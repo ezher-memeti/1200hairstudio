@@ -8,7 +8,7 @@ export function parseSiteMode(value: string | undefined): SiteMode {
 }
 export function getSiteMode(): SiteMode { return parseSiteMode(process.env.APP_SITE_MODE); }
 export function isEssentialSitePath(path: string): boolean {
-  return /^\/(?:admin|account|dashboard|login|register|forgot-password|reset-password|auth|api)(?:\/|$)/.test(path)
+  return /^\/(?:admin|account|dashboard|login|register|forgot-password|reset-password|sms|auth|api)(?:\/|$)/.test(path)
     || /^\/(?:booking\/manage|unsubscribe)\/[^/]+\/?$/.test(path);
 }
 export function siteModeDestination(mode: SiteMode, path: string): string | null {

@@ -30,7 +30,7 @@ Deno.serve(async (request: Request) => {
     if (settingsError) throw settingsError;
     if (!settings?.appointment_reminders_enabled) return json({ ok: true, disabled: true, ...result });
     const hoursBefore = Math.min(720, Math.max(1, Number(settings.appointment_reminder_hours_before ?? 2)));
-    const enabledChannels = new Set<Channel>([...(settings.appointment_reminder_email_enabled ? ["email" as const] : []), ...(settings.appointment_reminder_whatsapp_enabled ? ["whatsapp" as const] : [])]);
+    const enabledChannels = new Set<Channel>([...(settings.appointment_reminder_email_enabled ? ["email" as const] : [])]);
     if (!enabledChannels.size) return json({ ok: true, channelsDisabled: true, hoursBefore, ...result });
 
     const now = Date.now();

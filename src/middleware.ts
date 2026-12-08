@@ -11,7 +11,7 @@ export async function middleware(request: NextRequest) {
   if (["/sw.js", "/manifest.webmanifest"].includes(request.nextUrl.pathname)) return NextResponse.next();
   // Meta authenticates this exact callback with the verification token/HMAC,
   // never a browser session. Keep all other paths on the existing auth flow.
-  if (request.nextUrl.pathname === "/api/webhooks/whatsapp") {
+  if (request.nextUrl.pathname === "/api/webhooks/whatsapp" || request.nextUrl.pathname === "/api/webhooks/twilio/sms-status") {
     return NextResponse.next();
   }
   const path = request.nextUrl.pathname;

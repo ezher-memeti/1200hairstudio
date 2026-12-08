@@ -1,4 +1,5 @@
 "use client";
+import SmsBookingConsent from "@/components/sms/SmsBookingConsent";
 import AppointmentCalendarAction,{calendarAccessFromManageUrl} from "@/components/account/AppointmentCalendarAction";
 import { bookingCompleted, bookingStarted, resetBookingAnalytics, trackEvent } from "@/lib/analytics/client";
 import { useLocale as useInterfaceLocale } from "next-intl";
@@ -55,6 +56,7 @@ type BookingState = {
   email: string;
   note: string;
   marketingEmailConsent: boolean;
+  smsConsent: boolean;
 };
 
 type StepProps = {
@@ -589,6 +591,7 @@ function ReviewStep({
       </div>
 
       <div className="space-y-3 border-t border-border pt-6">
+        <SmsBookingConsent checked={state.smsConsent} onChange={smsConsent => setState(current => ({...current, smsConsent}))} />
         <label className="flex cursor-pointer items-start gap-3 text-left">
           <input
             type="checkbox"
@@ -807,6 +810,7 @@ export default function BookingSectionClient({
     email: customerProfile?.email ?? "",
     note: "",
     marketingEmailConsent: false,
+    smsConsent: false,
   });
 
   useEffect(() => {
@@ -961,6 +965,7 @@ export default function BookingSectionClient({
       formData.set("note", state.note);
       if (selectedService.promotionId) formData.set("promotionId", selectedService.promotionId);
       if (applyLoyaltyReward && loyaltyReward) formData.set("loyaltyRewardId", loyaltyReward.id);
+      if (state.smsConsent) formData.set("smsConsent", "on");
       if (state.marketingEmailConsent) formData.set("marketingEmailConsent", "on");
 
       const result = await bookAppointment(formData);
@@ -1020,6 +1025,7 @@ export default function BookingSectionClient({
               email: customerProfile?.email ?? "",
               note: "",
               marketingEmailConsent: false,
+    smsConsent: false,
             });
             setApplyLoyaltyReward(false);
           }}

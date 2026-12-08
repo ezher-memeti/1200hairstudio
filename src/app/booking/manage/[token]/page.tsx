@@ -1,3 +1,4 @@
+import SmsPreferenceControl from "@/components/sms/SmsPreferenceControl";
 import { getLocale } from "next-intl/server";
 
 import { getTranslations } from "next-intl/server";
@@ -38,6 +39,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
     <>
       <Header />
       <main className="page-container min-h-[70vh] py-10 sm:py-16 lg:py-20">
+        <SmsPreferenceControl token={token} />
         <BookingManagementView
           token={token}
           booking={{

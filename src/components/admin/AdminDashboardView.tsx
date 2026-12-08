@@ -1,4 +1,5 @@
 "use client";
+import TwilioFinancePanel from "@/components/admin/twilio-finance/TwilioFinancePanel";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
 
@@ -146,6 +147,7 @@ export default function AdminDashboardView(props: Props) {
           <Plus size={15} />
           {ui("mf1be0cbfac1d")}</Link>
       </header>
+      <TwilioFinancePanel/>
 
       <div className="grid min-w-0 grid-cols-2 gap-2.5 xl:grid-cols-4 xl:gap-3">
         {kpis.map((item) => (

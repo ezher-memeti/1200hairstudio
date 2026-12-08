@@ -59,6 +59,7 @@ export default async function PrivacyPage() {
 
   const ui = await getTranslations("ui");
   const analytics = await getTranslations("analytics");
+  const sms = await getTranslations("sms");
 
   return (
     <>
@@ -76,7 +77,8 @@ export default async function PrivacyPage() {
             </div>
 
             <div className="space-y-8 border-t border-border pt-8">
-              {sections.map((section) => (
+              <section className="space-y-3 border-t border-border pt-6"><h2 className="font-display text-2xl text-foreground">{sms("privacyHeading")}</h2><p className="text-sm leading-7 text-foreground-secondary">{sms("privacyBody")}</p><a href="https://www.twilio.com/en-us/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline">{sms("twilioPrivacy")}</a></section>
+            {sections.map((section) => (
                 <section
                   key={section.title}
                   className="space-y-3 border-t border-border pt-6 first:border-t-0 first:pt-0"

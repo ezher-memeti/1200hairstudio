@@ -78,6 +78,7 @@ export async function bookAppointment(formData: FormData) {
       email,
       phone,
       marketingEmailConsent,
+      smsConsent: formData.get("smsConsent") === "on",
       promotionId,
       loyaltyRewardId,
     });
