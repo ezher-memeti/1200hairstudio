@@ -4,12 +4,12 @@ import { getLocale } from "next-intl/server";
 import {
   addDaysToDateKey,
   createBookingDateOption,
-  generateUpcomingDateOptions,
   getCurrentZurichDateTime,
   getAvailabilityExceptions,
   parseDateKey,
 } from "@/lib/public/booking-availability";
 import { getAvailableSlotTimes } from "@/lib/public/available-slots";
+import { getCustomerBookingDates } from "@/lib/booking/horizon";
 import { getBookingSettings } from "@/lib/booking/settings";
 import { formatBusinessHourTime, getBusinessHours } from "@/lib/public/business-hours";
 import { getActiveServices } from "@/lib/public/services";
@@ -23,26 +23,27 @@ export async function getServiceBookingAvailability(serviceId: string) {
   }
 
   const bookingSettings = await getBookingSettings();
-  const currentZurich = getCurrentZurichDateTime();
-  const dates = generateUpcomingDateOptions(currentZurich.dateKey, {
-    locale: await getLocale(),
-    count: 10,
-    horizonDays: bookingSettings.maximumHorizonDays + 1,
-  });
-  const slotEntries = await Promise.all(
-    dates.map(async (date) => [
-      date.id,
-      await getAvailableSlotTimes(normalizedServiceId, date.id, {
+  const dates = getCustomerBookingDates(bookingSettings, new Date(), await getLocale());
+  // Bound RPC concurrency when the administrator configures a long horizon.
+  const slotEntries = new Array<readonly [string, Awaited<ReturnType<typeof getAvailableSlotTimes>>]>(dates.length);
+  let nextDate = 0;
+  await Promise.all(Array.from({ length: Math.min(8, dates.length) }, async () => {
+    while (nextDate < dates.length) {
+      const index = nextDate++;
+      const date = dates[index];
+      slotEntries[index] = [date.id, await getAvailableSlotTimes(normalizedServiceId, date.id, {
         bookingSettings,
         enforceCustomerPolicy: true,
-      }),
-    ] as const),
-  );
+      })];
+    }
+  }));
   const slotsByDate = Object.fromEntries(slotEntries);
+  const firstAvailableIndex = dates.findIndex((date) => Boolean(slotsByDate[date.id]?.length));
+  const visibleDates = firstAvailableIndex < 0 ? [] : dates.slice(firstAvailableIndex);
 
   return {
     error: null,
-    dates: dates.map((date) => ({
+    dates: visibleDates.map((date) => ({
       ...date,
       isAvailable: Boolean(slotsByDate[date.id]?.length),
     })),

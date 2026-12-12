@@ -1,5 +1,6 @@
+import { getLastCustomerBookingDate } from "./horizon";
 import type { AppointmentRecord } from "@/lib/appointments/types";
-import { addDaysToDateKey, getCurrentZurichDateTime } from "@/lib/public/booking-availability-utils";
+import { getCurrentZurichDateTime } from "@/lib/public/booking-availability-utils";
 import type { BookingSettings } from "@/lib/admin/settings";
 
 export type CustomerManagementCapabilities = {
@@ -36,7 +37,7 @@ export function validateCustomerBookingTime(
     return "Choose a future appointment date.";
   }
 
-  const lastAllowedDateKey = addDaysToDateKey(currentDateKey, settings.maximumHorizonDays);
+  const lastAllowedDateKey = getLastCustomerBookingDate(settings, now);
   if (context === "normal" && dateKey > lastAllowedDateKey) {
     return `Bookings are available up to ${settings.maximumHorizonDays} days in advance.`;
   }

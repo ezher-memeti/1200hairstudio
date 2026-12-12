@@ -5,7 +5,8 @@ import { getCustomerAppointmentSummaries } from "@/lib/appointments/queries";
 import { ensureCustomerRecord } from "@/lib/auth/customer";
 import { getCurrentZurichDateTime } from "@/lib/public/booking-availability";
 import { getActiveServices } from "@/lib/public/services";
-import { generateUpcomingDateOptions } from "@/lib/public/booking-availability";
+import { getCustomerBookingDates } from "@/lib/booking/horizon";
+import { getLocale } from "next-intl/server";
 import { getBookingSettings } from "@/lib/booking/settings";
 import { getCustomerManagementCapabilities } from "@/lib/booking/policy";
 import { getReceiptsForCustomer } from "@/lib/receipts/server";
@@ -43,10 +44,8 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
     (first, second) =>
       new Date(second.start_at).getTime() - new Date(first.start_at).getTime(),
   );
-  const bookingDates = generateUpcomingDateOptions(currentZurich.dateKey, {
-    count: 14,
-    horizonDays: bookingSettings.maximumHorizonDays + 1,
-  }).map(({ id, day, date, month }) => ({ id, day, date, month }));
+  const bookingDates = getCustomerBookingDates(bookingSettings, new Date(), await getLocale())
+    .map(({ id, day, date, month }) => ({ id, day, date, month }));
   const bookingCapabilities = Object.fromEntries(
     upcomingAppointments.map((appointment) => [appointment.id, getCustomerManagementCapabilities(appointment, bookingSettings)]),
   );

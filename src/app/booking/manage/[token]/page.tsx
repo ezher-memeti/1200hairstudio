@@ -7,7 +7,7 @@ import Footer from "@/components/layout/Footer";
 import BookingManagementView from "@/components/booking/BookingManagementView";
 import { formatZurichDate, formatZurichTimeRange } from "@/lib/appointments/availability";
 import { resolveManagedAppointment } from "@/lib/appointments/management";
-import { generateUpcomingDateOptions, getCurrentZurichDateTime } from "@/lib/public/booking-availability";
+import { getCustomerBookingDates } from "@/lib/booking/horizon";
 import { getBookingSettings } from "@/lib/booking/settings";
 import { getCustomerManagementCapabilities } from "@/lib/booking/policy";
 
@@ -33,7 +33,7 @@ export default async function ManageBookingPage({ params }: { params: Promise<{ 
   const { data: service } = await supabase.from("services").select("name").eq("id", appointment.service_id).maybeSingle();
   const bookingSettings = await getBookingSettings();
   const capabilities = getCustomerManagementCapabilities(appointment, bookingSettings);
-  const dates = generateUpcomingDateOptions(getCurrentZurichDateTime().dateKey, { count: 14, horizonDays: bookingSettings.maximumHorizonDays + 1 }).map(({ id, day, date, month }) => ({ id, day, date, month }));
+  const dates = getCustomerBookingDates(bookingSettings, new Date(), await getLocale()).map(({ id, day, date, month }) => ({ id, day, date, month }));
 
   return (
     <>

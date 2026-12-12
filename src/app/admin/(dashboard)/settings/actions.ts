@@ -115,6 +115,7 @@ export async function saveBookingSettings(input: BookingSettings): Promise<Setti
     if (input.maximumHorizonDays < 1 || input.maximumHorizonDays > 730) return { success: false, message: "Booking horizon must be between 1 and 730 days." };
     if (input.cancellationCutoffHours < 0 || input.cancellationCutoffHours > 720) return { success: false, message: "Cancellation cutoff must be between 0 and 720 hours." };
     await updateAdminSetting("booking", input);
+    revalidatePath("/", "layout");
     return success("Booking");
   } catch (error) { return { success: false, message: toActionError(error).error }; }
 }
