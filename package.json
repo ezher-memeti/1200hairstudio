@@ -43,7 +43,10 @@
     "test:twilio-finance-db": "node scripts/test-twilio-finance-db.cjs",
     "test:twilio-finance-ui": "node scripts/test-twilio-finance-browser.cjs",
     "test:sms-appointments": "node scripts/test-sms-appointment-controls.cjs && node scripts/test-email-safety.cjs",
-    "test:sms-appointments-ui": "node scripts/test-sms-appointment-browser.cjs"
+    "test:sms-appointments-ui": "node scripts/test-sms-appointment-browser.cjs",
+    "test:sms-management": "node scripts/test-sms-management-links.cjs && node scripts/test-sms-management-pipeline.cjs",
+    "test:dropdowns-ui": "node scripts/test-dropdowns-browser.cjs",
+    "test:phone": "node scripts/test-phone-presentation.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

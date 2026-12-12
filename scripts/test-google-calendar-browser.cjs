@@ -419,7 +419,7 @@ const root = process.cwd(),
           await advanced
             .getByRole("checkbox", { name: m.names, exact: true })
             .check();
-          await advanced.getByRole("combobox").selectOption("en");
+          await advanced.getByRole("combobox").click();await page.getByRole("option",{name:m.en,exact:true}).click();
           const before = await page.evaluate(() => window.__actions.length);
           await advanced
             .getByRole("button", { name: m.save, exact: true })
@@ -564,7 +564,7 @@ const root = process.cwd(),
           );
         }
         if (scenario === "connected") {
-          assert.equal(await customer.getByRole("combobox").inputValue(),"720");assert((await customer.getByRole("combobox").boundingBox()).height>=40);
+          assert((await customer.getByRole("combobox").textContent()).includes(u.reminders["720"]));assert((await customer.getByRole("combobox").boundingBox()).height>=40);
           assert.equal(
             await customer
               .getByRole("checkbox", {
@@ -580,14 +580,9 @@ const root = process.cwd(),
               exact: true,
             })
             .check();
-          await customer.getByRole("combobox").selectOption("2880");
-          assert.deepEqual(
-            await customer
-              .getByRole("combobox")
-              .locator("option")
-              .evaluateAll((items) => items.map((i) => i.value)),
-            ["0", "2880", "1440", "720", "120", "60"],
-          );
+          await customer.getByRole("combobox").click();
+          assert.deepEqual(await page.getByRole("option").allTextContents(),["0","2880","1440","720","120","60"].map(value=>u.reminders[value]));
+          await page.getByRole("option",{name:u.reminders["2880"],exact:true}).click();
           await customer
             .getByRole("button", { name: c.admin.save, exact: true })
             .click();

@@ -2609,7 +2609,9 @@
         "CONFIRMATION_NOT_REQUESTED": "Keine Bestätigungs-SMS angefordert.",
         "PHONE_CORRECTION_REQUIRED": "Bestätige das Speichern der korrigierten Telefonnummer, bevor du SMS aktivierst."
       }
-    }
+    },
+    "previewLink": "Beispiellink",
+    "syntheticLinkHelp": "Einzeltests verwenden einen absichtlich ungültigen Beispiel-Verwaltungslink. Er öffnet keine echte Buchung."
   },
   "twilioFinance": {
     "heading": "Twilio SMS-Finanzen",
@@ -2733,5 +2735,13 @@
     "reportResultNote": "Das Betriebsergebnis berücksichtigt nur bekannte SMS-Kosten; andere Betriebskosten sind nicht erfasst.",
     "reportFxNote": "Die CHF-Umrechnung verwendet historische EZB-Referenzkurse am oder vor dem Nutzungsdatum. Volle Präzision und Kursherkunft bleiben im gespeicherten Datenstand und CSV-Nachweis erhalten.",
     "reportBalanceNote": "Das angezeigte Guthaben gilt zum Abrufzeitpunkt, nicht als historischer Periodenkontostand."
+  },
+  "dropdown": {
+    "placeholder": "Option auswählen",
+    "search": "Optionen suchen",
+    "empty": "Keine Optionen gefunden",
+    "loading": "Wird geladen…",
+    "required": "Wähle eine Option, um fortzufahren.",
+    "clear": "Auswahl löschen"
   }
 }

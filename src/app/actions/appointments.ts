@@ -520,7 +520,7 @@ export async function createAdminAppointment(input: {
         discount_type: null,
         discount_value: null,
         booking_reference: credentials.bookingReference,
-        manage_token_hash: credentials.managementTokenHash,
+        manage_token_hash: credentials.managementTokenHash, ...(credentials.encryptedManagementToken ? {encrypted_manage_token: credentials.encryptedManagementToken} : {}),
       })
       .select("id, booking_reference, manage_token_hash, original_price, discount_amount, final_price")
       .maybeSingle();

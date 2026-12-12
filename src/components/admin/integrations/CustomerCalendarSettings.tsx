@@ -1,4 +1,5 @@
 "use client";
+import AdminSelect from "@/components/admin/AdminSelect";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarDays } from "lucide-react";
@@ -133,23 +134,8 @@ export default function CustomerCalendarSettings() {
       ))}
       <label className="block text-sm text-foreground">
         {t("admin.reminder")}
-        <select
-          disabled={busy || !data?.configured}
-          value={settings.reminderMinutes}
-          onChange={(event) =>
-            setSettings((current) => ({
-              ...current,
-              reminderMinutes: Number(event.target.value),
-            }))
-          }
-          className="mt-2 block h-11 min-h-11 w-full border border-border bg-background px-3 text-sm sm:max-w-sm"
-        >
-          {[0, 2880, 1440, 720, 120, 60].map((value) => (
-            <option key={value} value={value}>
-              {ux(`reminders.${value}`)}
-            </option>
-          ))}
-        </select>
+        <AdminSelect aria-label={t("admin.reminder")} disabled={busy || !data?.configured} value={String(settings.reminderMinutes)} onChange={value=>setSettings(current=>({...current,reminderMinutes:Number(value)}))} className="mt-2 sm:max-w-sm" options={[0,2880,1440,720,120,60].map(value=>({value:String(value),label:ux(`reminders.${value}`),localize:false}))}/>
+
       </label>
       <p className="text-xs leading-5 text-foreground-muted">
         {t("admin.independent")}

@@ -270,7 +270,7 @@ export async function createAppointment(
         discount_value: loyaltyReward ? Number(loyaltyReward.reward_value ?? 0) : promotionPrice?.discountValue ?? null,
         loyalty_reward_id: loyaltyReward?.id ?? null,
         booking_reference: credentials.bookingReference,
-        manage_token_hash: credentials.managementTokenHash,
+        manage_token_hash: credentials.managementTokenHash, ...(credentials.encryptedManagementToken ? {encrypted_manage_token: credentials.encryptedManagementToken} : {}),
       })
       .select("id, booking_reference, manage_token_hash")
       .maybeSingle();
@@ -404,7 +404,7 @@ export async function createAppointment(
         final_price: promotionPrice?.finalPrice ?? service.price,
         promotion_id: promotionPrice?.promotionId ?? null,
         booking_reference: credentials.bookingReference,
-        manage_token_hash: credentials.managementTokenHash,
+        manage_token_hash: credentials.managementTokenHash, ...(credentials.encryptedManagementToken ? {encrypted_manage_token: credentials.encryptedManagementToken} : {}),
       })
       .select("id, booking_reference, manage_token_hash")
       .maybeSingle();

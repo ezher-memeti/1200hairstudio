@@ -1,8 +1,8 @@
+import { syntheticSmsLinks } from "./links";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 import { getCurrentUserRole } from "@/lib/auth/customer";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSiteUrl, PRODUCTION_SITE_URL } from "@/lib/auth/url";
 import { getZurichDateKeyFromIso } from "@/lib/appointments/date-utils";
 import { isLocale } from "@/i18n/config";
 import { smsConfiguration, publicSmsConfiguration, isLocalSmsRequest } from "./config";
@@ -57,8 +57,8 @@ export async function handleSmsAdmin(request:Request,action:"settings"|"history"
   }
   if(Object.keys(body).some(x=>!["recipient","kind","locale","preview","confirmed","operationId"].includes(x))||typeof body.kind!=="string"||!smsKinds.includes(body.kind as SmsKind)||!isLocale(body.locale)||typeof body.preview!=="boolean")return smsReply({success:false,code:"invalid_request"},400);
   const phone=normalizeSmsPhone(body.recipient,c.countries);if(!phone)return smsReply({success:false,code:"invalid_recipient"},400);
-  const start=new Date(Date.now()+86400000).toISOString(),text=smsText(body.kind as SmsKind,start,body.locale,c.localLive?PRODUCTION_SITE_URL:getSiteUrl()),estimate=smsSegments(text);
-  if(body.preview)return smsReply({success:true,text,...estimate,mode:c.mode});
+  const start=new Date(Date.now()+86400000).toISOString(),text=smsText(body.kind as SmsKind,start,body.locale,syntheticSmsLinks(body.locale,c.localLive)),estimate=smsSegments(text);
+  if(body.preview)return smsReply({success:true,text,...estimate,mode:c.mode,sender:c.sender,locale:body.locale,link:body.kind==="cancelled"?syntheticSmsLinks(body.locale,c.localLive).bookingUrl:syntheticSmsLinks(body.locale,c.localLive).managementUrl});
   if(!c.ready)return smsReply({success:false,code:"disabled"},503);
   if(c.mode==="live"&&(body.confirmed!==true||!c.recipients.includes(phone)))return smsReply({success:false,code:"test_recipient_not_allowed"},403);
   if(typeof body.operationId!=="string"||!uuidPattern.test(body.operationId))return smsReply({success:false,code:"invalid_request"},400);

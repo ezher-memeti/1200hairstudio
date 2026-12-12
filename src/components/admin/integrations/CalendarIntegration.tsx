@@ -1,4 +1,5 @@
 "use client";
+import AdminSelect from "@/components/admin/AdminSelect";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -614,15 +615,8 @@ export default function CalendarIntegration({
                 </p>
                 <label className="block text-xs">
                   {t("language")}
-                  <select
-                    disabled={busy}
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="mt-2 block h-11 min-h-11 w-full border border-border bg-background px-3 sm:max-w-xs"
-                  >
-                    <option value="de">{t("de")}</option>
-                    <option value="en">{t("en")}</option>
-                  </select>
+                  <AdminSelect aria-label={t("language")} disabled={busy} value={language} onChange={setLanguage} className="mt-2 sm:max-w-xs" options={[{value:"de",label:t("de"),localize:false},{value:"en",label:t("en"),localize:false}]}/>
+
                 </label>
                 <p className="text-xs leading-5 text-foreground-muted">
                   {t("privacy")}

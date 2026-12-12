@@ -1,3 +1,4 @@
+import { retainManagementToken, recoverManagementToken } from "./management-secret";
 import "server-only";
 import { localizedPath, type Locale } from "@/i18n/config";
 
@@ -36,10 +37,12 @@ export function isValidManagementToken(token: string) {
 export function createBookingCredentials() {
   const managementToken = generateManagementToken();
 
+  const managementTokenHash = hashManagementToken(managementToken);
   return {
     bookingReference: generateBookingReference(),
     managementToken,
-    managementTokenHash: hashManagementToken(managementToken),
+    managementTokenHash,
+    encryptedManagementToken: retainManagementToken(managementToken, managementTokenHash),
   };
 }
 
@@ -79,7 +82,7 @@ export async function clearGuestBookingCookie(expectedToken?: string) {
   });
 }
 
-export function isActiveManagedAppointment(appointment: AppointmentRecord, now = Date.now()) {
+export function isActiveManagedAppointment(appointment: Pick<AppointmentRecord,"status"|"end_at">, now = Date.now()) {
   return appointment.status === "confirmed" && new Date(appointment.end_at).getTime() > now;
 }
 
@@ -103,4 +106,17 @@ export async function resolveManagedAppointment(token: string) {
     supabase,
     appointment: data as AppointmentRecord,
   };
+}
+
+/** Service-only retrieval: identical credential and URL used in the original email. */
+export async function getStoredBookingManagementUrl(appointmentId: string, locale: Locale) {
+  const {data,error}=await createAdminClient().from("appointments")
+    .select("manage_token_hash,encrypted_manage_token,status,end_at").eq("id",appointmentId).maybeSingle();
+  if(error)throw error;
+  if(!data || !isActiveManagedAppointment(data) || !data.manage_token_hash || !data.encrypted_manage_token) return null;
+  try {
+    const token=recoverManagementToken(data.encrypted_manage_token,data.manage_token_hash);
+    if(!isValidManagementToken(token)||hashManagementToken(token)!==data.manage_token_hash)return null;
+    return getBookingManagementUrl(token,locale);
+  } catch { return null; }
 }

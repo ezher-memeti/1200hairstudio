@@ -1,10 +1,11 @@
+import { getStoredBookingManagementUrl } from "@/lib/appointments/management";
+import { smsPublicLinks, syntheticSmsLinks } from "./links";
 import { parseContactPhone } from "@/lib/phone";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserRole } from "@/lib/auth/customer";
 import { uuidPattern } from "./core";
-import { getSiteUrl, PRODUCTION_SITE_URL } from "@/lib/auth/url";
 import { resolveLocale } from "@/i18n/config";
 import { normalizeSmsPhone, smsSegments, smsText, type SmsKind } from "./core";
 import { smsConfiguration, isSmsLoopbackOrigin } from "./config";
@@ -33,7 +34,7 @@ export async function processSms(jobId?:string,adminTest?:{userId:string;origin:
  return {processed,disabled:false};
 }
 
-type ClaimedSms={id:string;claim_token:string;kind:string;attempts:number;is_test?:boolean;created_by?:string;environment?:string;delivery_mode?:string};
+type ClaimedSms={id:string;claim_token:string;kind:string;attempts:number;is_test?:boolean;created_by?:string;environment?:string;delivery_mode?:string;appointment_id?:string};
 async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:ClaimedSms[],c:ReturnType<typeof smsConfiguration>,jobId?:string,adminTest?:{userId:string;origin:string}){
  let processed=0;
  for(const job of jobs??[]){
@@ -49,7 +50,14 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
     if(!phone)result={status:"SKIPPED",error:parseContactPhone(current.phone)?"UNSUPPORTED_COUNTRY":"INVALID_PHONE_NUMBER"};
     else if(c.mode==="live"&&c.testOnly&&!c.recipients.includes(phone))result={status:"SKIPPED",error:"test_recipient_not_allowed"};
     else{
-     const body=smsText(job.kind as SmsKind,current.start,resolveLocale(current.locale),c.mode==="live"?PRODUCTION_SITE_URL:getSiteUrl()),estimate=smsSegments(body);
+     const locale=resolveLocale(current.locale);
+     const links=job.is_test?syntheticSmsLinks(locale,c.localLive):{...smsPublicLinks(locale),managementUrl:job.kind==='cancelled'?undefined:job.appointment_id?await getStoredBookingManagementUrl(job.appointment_id,locale)??undefined:undefined};
+     if(job.kind!=='cancelled'&&!links.managementUrl){
+      const {error}=await db.rpc("sms_finish",{p_id:job.id,p_claim:job.claim_token,p_result:{status:"SKIPPED",error:"management_link_unavailable"}});
+      if(error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(error));
+      processed++;continue;
+     }
+     const body=smsText(job.kind as SmsKind,current.start,locale,links),estimate=smsSegments(body);
      const {data:permission,error:permissionError}=await db.rpc("sms_authorize_dispatch",{p_id:job.id,p_claim:job.claim_token,p_phone:phone,p_segments:estimate.segments});if(permissionError)throw permissionError;
      if(permission!=="authorized")result={status:"SKIPPED",error:permission??"ineligible"};
      else result=await sendSms(phone,body,job.id,job.attempts,c.localLive?{adminId:adminTest!.userId,origin:adminTest!.origin,isTest:true}:undefined);

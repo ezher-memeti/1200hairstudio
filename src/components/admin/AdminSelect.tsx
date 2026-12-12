@@ -1,112 +1,109 @@
 "use client";
 import { useUiText } from "@/i18n/use-ui-text";
-
 import { useTranslations } from "next-intl";
-
-
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
 export type AdminSelectOption = {
-  value: string;
-  label: string;
-  disabled?: boolean;
-  localize?: boolean;
+  value: string; label: string; disabled?: boolean; localize?: boolean;
+  icon?: ReactNode; selectedLabel?: ReactNode; searchText?: string;
 };
-
 type Props = {
-  label?: string;
-  placeholder?: string;
-  options: AdminSelectOption[];
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  error?: string;
-  searchable?: boolean;
-  className?: string;
+  label?: string; placeholder?: string; options: AdminSelectOption[];
+  value?: string; defaultValue?: string; onChange?: (value: string) => void;
+  disabled?: boolean; error?: string; searchable?: boolean; className?: string;
+  name?: string; required?: boolean; id?: string; "aria-label"?: string; "aria-describedby"?: string; integrated?: boolean;
+  variant?: "admin" | "public"; compact?: boolean; loading?: boolean;
+  clearable?: boolean; menuMinWidth?: number;
 };
+type Position = {top:number;left:number;width:number;maxHeight:number;above:boolean;fontFamily:string};
 
-export default function AdminSelect({ label, placeholder = "Select an option", options, value, onChange, disabled = false, error, searchable = false, className = "" }: Props) {
-  const uiText = useUiText();
+/** Shared selection control for public/customer/admin forms. Values remain strings. */
+export default function AdminSelect({label,placeholder,options,value,defaultValue="",onChange,disabled=false,error,searchable=false,className="",name,required=false,id:providedId,"aria-label":ariaLabel,"aria-describedby":describedBy,integrated=false,variant="admin",compact=false,loading=false,clearable=false,menuMinWidth}:Props) {
+  const text=useUiText(), t=useTranslations("dropdown"), generatedId=useId(), id=providedId??generatedId;
+  const root=useRef<HTMLDivElement>(null), trigger=useRef<HTMLButtonElement>(null), menu=useRef<HTMLDivElement>(null), search=useRef<HTMLInputElement>(null);
+  const [internalValue,setInternalValue]=useState(defaultValue), [open,setOpen]=useState(false), [hasOpened,setHasOpened]=useState(false), [query,setQuery]=useState(""), [active,setActive]=useState(-1), [invalid,setInvalid]=useState(false), [position,setPosition]=useState<Position|null>(null);
+  const selectedValue=value??internalValue, selected=options.find(o=>o.value===selectedValue), hint=placeholder===undefined?t("placeholder"):text(placeholder);
+  const labelText=useCallback((option:AdminSelectOption)=>option.localize===false?option.label:text(option.label),[text]);
+  const choices=useMemo(()=>clearable&&!required&&selectedValue!==""&&!options.some(o=>o.value==="")?[{value:"",label:t("clear"),localize:false},...options]:options,[clearable,required,selectedValue,options,t]);
+  const filtered=useMemo(()=>choices.filter(o=>`${labelText(o)} ${o.searchText??""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),[choices,query,labelText]);
+  const optionId=(index:number)=>`${id}-option-${index}`;
+  const close=useCallback((restore=false)=>{setOpen(false);setQuery("");if(restore)trigger.current?.focus({preventScroll:true});},[]);
+  function choose(option:AdminSelectOption){if(option.disabled)return;if(value===undefined)setInternalValue(option.value);setInvalid(false);onChange?.(option.value);close(true);}
+  function show(){if(disabled||loading)return;setPosition(null);setActive(-1);setHasOpened(true);setQuery("");setOpen(true);}
 
-  const ui = useTranslations("ui");
-
-  const id = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [openAbove, setOpenAbove] = useState(false);
-  const [query, setQuery] = useState("");
-  const selectedOption = options.find((option) => option.value === value);
-  const filteredOptions = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return normalizedQuery ? options.filter((option) => (option.localize === false ? option.label : uiText(option.label)).toLowerCase().includes(normalizedQuery)) : options;
-  }, [options, query, uiText]);
-  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex((option) => option.value === value)));
-
-  useEffect(() => {
-    function closeOnOutsideClick(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
+  useEffect(()=>{if(disabled||loading)close();},[disabled,loading,close]);
+  useEffect(()=>{const form=root.current?.closest("form");function reset(){setInternalValue(defaultValue);setInvalid(false);close();}form?.addEventListener("reset",reset);return()=>form?.removeEventListener("reset",reset);},[defaultValue,close]);
+  useLayoutEffect(()=>{
+    if(!open)return;
+    const chosen=filtered.findIndex(o=>o.value===selectedValue&&!o.disabled);
+    setActive(chosen>=0?chosen:filtered.findIndex(o=>!o.disabled));
+  },[open,filtered,selectedValue]);
+  useLayoutEffect(()=>{
+    if(!open)return;
+    function measure(){
+      const button=trigger.current,anchor=button?.getBoundingClientRect();if(!anchor||!button)return;
+      const viewport=window.visualViewport, leftEdge=viewport?.offsetLeft??0, topEdge=viewport?.offsetTop??0, width=viewport?.width??window.innerWidth, height=viewport?.height??window.innerHeight;
+      let visibleTop=topEdge,visibleBottom=topEdge+height;
+      for(let parent=trigger.current?.parentElement;parent&&parent!==document.body;parent=parent.parentElement){if(/auto|scroll|hidden|clip/.test(getComputedStyle(parent).overflowY)){const bounds=parent.getBoundingClientRect();visibleTop=Math.max(visibleTop,bounds.top);visibleBottom=Math.min(visibleBottom,bounds.bottom);}}
+      if(anchor.bottom<=visibleTop||anchor.top>=visibleBottom){close();return;}
+      const below=topEdge+height-anchor.bottom-8, above=anchor.top-topEdge-8, desired=Math.min((menu.current?.scrollHeight??300)+2,320);
+      const opensAbove=below<desired&&above>below, maxHeight=Math.max(0,Math.min(320,opensAbove?above:below));
+      const menuWidth=Math.min(Math.max(anchor.width,menuMinWidth??(searchable?240:0)),Math.max(0,width-16));
+      const next={top:opensAbove?Math.max(topEdge+8,anchor.top-8-Math.min(desired,maxHeight)):anchor.bottom+8,left:Math.max(leftEdge+8,Math.min(anchor.left,leftEdge+width-menuWidth-8)),width:menuWidth,maxHeight,above:opensAbove,fontFamily:getComputedStyle(button).fontFamily};
+      setPosition(old=>old&&Object.keys(next).every(k=>old[k as keyof Position]===next[k as keyof Position])?old:next);
     }
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-  }, []);
+    measure();
+    window.addEventListener("resize",measure);window.addEventListener("scroll",measure,true);window.visualViewport?.addEventListener("resize",measure);window.visualViewport?.addEventListener("scroll",measure);
+    const observer=new ResizeObserver(measure);if(trigger.current)observer.observe(trigger.current);if(menu.current)observer.observe(menu.current);
+    return()=>{window.removeEventListener("resize",measure);window.removeEventListener("scroll",measure,true);window.visualViewport?.removeEventListener("resize",measure);window.visualViewport?.removeEventListener("scroll",measure);observer.disconnect();};
+  },[open,menuMinWidth,searchable,close]);
+  const positioned=position!==null;
+  useLayoutEffect(()=>{if(open&&positioned&&searchable)search.current?.focus({preventScroll:true});},[open,positioned,searchable]);
+  useEffect(()=>{
+    if(!open)return;
+    function outside(event:PointerEvent){const target=event.target as Node;if(!root.current?.contains(target)&&!menu.current?.contains(target))close();}
+    function focusOutside(event:FocusEvent){const target=event.target as Node;if(!root.current?.contains(target)&&!menu.current?.contains(target))close();}
+    document.addEventListener("pointerdown",outside,true);document.addEventListener("focusin",focusOutside);return()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("focusin",focusOutside);};
+  },[open,close]);
+  useEffect(()=>{if(open&&active>=0)document.getElementById(`${id}-option-${active}`)?.scrollIntoView({block:"nearest"});},[open,active,id,query]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      setQuery("");
-      return;
-    }
-    const selectedIndex = filteredOptions.findIndex((option) => option.value === value && !option.disabled);
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : Math.max(0, filteredOptions.findIndex((option) => !option.disabled)));
-    if (searchable) requestAnimationFrame(() => searchRef.current?.focus());
-  }, [filteredOptions, isOpen, searchable, value]);
-
-  function moveActive(direction: 1 | -1) {
-    if (!filteredOptions.length) return;
-    let nextIndex = activeIndex;
-    for (let attempt = 0; attempt < filteredOptions.length; attempt += 1) {
-      nextIndex = (nextIndex + direction + filteredOptions.length) % filteredOptions.length;
-      if (!filteredOptions[nextIndex]?.disabled) break;
-    }
-    setActiveIndex(nextIndex);
+  function move(direction:1|-1){
+    if(!filtered.some(o=>!o.disabled))return;
+    for(let step=1;step<=filtered.length;step++){const index=(active+direction*step+filtered.length)%filtered.length;if(!filtered[index].disabled){setActive(index);return;}}
   }
-
-  function selectOption(option: AdminSelectOption) {
-    if (option.disabled) return;
-    onChange(option.value);
-    setIsOpen(false);
+  function keyDown(event:KeyboardEvent){
+    if(event.key==="Escape"&&open){event.preventDefault();event.stopPropagation();close(true);return;}
+    if(event.key==="Tab"&&open){
+      // A portalled search box must tab onward from its trigger, not from body end.
+      if(document.activeElement===search.current){event.preventDefault();const scope=trigger.current?.closest('[role="dialog"],dialog')??document;const nodes=Array.from(scope.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex="0"]')).filter(e=>!menu.current?.contains(e)&&e.tabIndex>=0&&!e.matches(':disabled')&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden');const index=nodes.indexOf(trigger.current!),next=index+(event.shiftKey?-1:1);(nodes[next]??(scope!==document?nodes[(next+nodes.length)%nodes.length]:trigger.current))?.focus();}
+      close();return;
+    }
+    if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();if(!open)show();else move(event.key==="ArrowDown"?1:-1);return;}
+    if(open&&document.activeElement!==search.current&&(event.key==="Home"||event.key==="End")){event.preventDefault();const indexes=filtered.map((o,i)=>o.disabled?-1:i).filter(i=>i>=0);setActive(event.key==="Home"?indexes[0]??-1:indexes.at(-1)??-1);return;}
+    if(event.key==="Enter"||(event.key===" "&&document.activeElement!==search.current)){event.preventDefault();if(open&&filtered[active])choose(filtered[active]);else if(!open)show();return;}
+    if(!searchable&&event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){const match=options.find(o=>!o.disabled&&labelText(o).toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()));if(match){event.preventDefault();if(open)setActive(filtered.indexOf(match));else choose(match);}}
   }
-
-  function toggleOpen() {
-    if (disabled) return;
-    if (!isOpen) {
-      const bounds = rootRef.current?.getBoundingClientRect();
-      if (bounds) {
-        const spaceBelow = window.innerHeight - bounds.bottom;
-        setOpenAbove(spaceBelow < 300 && bounds.top > spaceBelow);
-      }
-    }
-    setIsOpen((current) => !current);
-  }
-
-  function handleKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "Escape") {
-      setIsOpen(false);
-      return;
-    }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!isOpen) setIsOpen(true);
-      else moveActive(event.key === "ArrowDown" ? 1 : -1);
-      return;
-    }
-    if ((event.key === "Enter" || event.key === " ") && isOpen && document.activeElement !== searchRef.current) {
-      event.preventDefault();
-      const option = filteredOptions[activeIndex];
-      if (option) selectOption(option);
-    }
-  }
-
-  return <div ref={rootRef} className={`relative min-w-0 ${className}`} onKeyDown={handleKeyDown}>{label ? <label id={`${id}-label`} className="mb-2 block font-admin-primary text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{uiText(label)}</label> : null}<button type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={isOpen} aria-labelledby={label ? `${id}-label ${id}-value` : `${id}-value`} aria-controls={`${id}-listbox`} onClick={toggleOpen} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-[3px] border bg-[#11110f] px-4 py-3 text-left font-admin-primary text-sm outline-none transition-all ${error ? "border-red-500/60" : isOpen ? "border-accent shadow-[0_0_0_1px_rgba(216,177,116,.2)]" : "border-border hover:border-foreground-muted focus:border-accent"} disabled:cursor-not-allowed disabled:bg-surface disabled:text-foreground-muted disabled:opacity-60`}><span id={`${id}-value`} className={`min-w-0 flex-1 truncate ${selectedOption ? "text-foreground" : "text-foreground-muted"}`}>{selectedOption?.localize === false ? selectedOption.label : uiText(selectedOption?.label ?? placeholder)}</span><ChevronDown size={16} className={`shrink-0 text-foreground-muted transition-transform duration-150 ${isOpen ? "rotate-180 text-accent" : ""}`} /></button>{error ? <p className="mt-1.5 font-admin-primary text-xs text-red-300">{uiText(error)}</p> : null}<div className={`absolute left-0 right-0 z-50 origin-top overflow-hidden rounded-[3px] border border-border bg-[#11110f] shadow-2xl transition-all duration-150 ${openAbove ? "bottom-full mb-2" : "top-full mt-2"} ${isOpen ? "visible translate-y-0 opacity-100" : "invisible -translate-y-1 opacity-0"}`}>{searchable ? <div className="border-b border-border p-2"><div className="flex items-center gap-2 border border-border bg-background px-3"><Search size={14} className="text-foreground-muted" /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ui("m5616c8722256")} className="min-h-10 min-w-0 flex-1 bg-transparent font-admin-primary text-sm text-foreground outline-none placeholder:text-foreground-muted" /></div></div> : null}<div id={`${id}-listbox`} role="listbox" aria-labelledby={label ? `${id}-label` : undefined} className="admin-scrollbar max-h-[min(16rem,calc(100dvh-2rem))] overflow-y-auto overscroll-contain p-1.5">{filteredOptions.map((option, index) => { const isSelected = option.value === value; const isActive = index === activeIndex; return <button key={option.value} type="button" role="option" aria-selected={isSelected} disabled={option.disabled} onMouseEnter={() => setActiveIndex(index)} onClick={() => selectOption(option)} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] px-3 py-2 text-left font-admin-primary text-sm transition-colors ${isSelected ? "bg-accent/15 text-accent" : isActive ? "bg-surface text-foreground" : "text-foreground-secondary hover:bg-surface hover:text-foreground"} disabled:cursor-not-allowed disabled:opacity-40`}><span className="min-w-0 break-words">{option.localize === false ? option.label : uiText(option.label)}</span>{isSelected ? <Check size={14} className="shrink-0" /> : null}</button>; })}{!filteredOptions.length ? <p className="px-3 py-6 text-center font-admin-primary text-sm text-foreground-muted">{ui("mc91bf3bb9852")}</p> : null}</div></div></div>;
+  const expanded=open&&!disabled&&!loading, activeId=expanded&&active>=0?optionId(active):undefined;
+  const font=variant==="public"?"font-primary":"font-admin-primary", surface=integrated?"bg-transparent":variant==="public"?"bg-background":"bg-[#11110f]";
+  return <div ref={root} className={`relative min-w-0 ${className}`} onKeyDown={keyDown}>
+    {label&&<label id={`${id}-label`} htmlFor={id} className={`mb-2 block ${font} text-[10px] uppercase tracking-[0.16em] text-foreground-muted`}>{text(label)}</label>}
+    <button ref={trigger} id={id} type="button" role="combobox" title={selected?labelText(selected):hint} disabled={disabled||loading} aria-label={ariaLabel} aria-labelledby={!ariaLabel&&label?`${id}-label`:undefined} aria-haspopup="listbox" aria-expanded={expanded} aria-controls={hasOpened?`${id}-listbox`:undefined} aria-activedescendant={activeId} aria-required={required} aria-invalid={!!error||invalid} aria-describedby={[describedBy,error||invalid?`${id}-error`:null].filter(Boolean).join(" ")||undefined} onClick={()=>expanded?close():show()}
+      className={`flex ${compact?"min-h-12":"min-h-11"} w-full items-center justify-between ${compact?"gap-1 px-2":"gap-3 px-4"} ${integrated?"rounded-none border-0":"rounded-[3px] border"} ${surface} py-3 text-left ${font} text-sm outline-none transition-colors ${error||invalid?"border-red-500/60":expanded?"border-accent":"border-border hover:border-foreground-muted focus-visible:border-accent"} focus-visible:ring-1 focus-visible:ring-accent disabled:cursor-not-allowed disabled:bg-surface disabled:text-foreground-muted disabled:opacity-60`}>
+      <span className={`min-w-0 flex-1 truncate ${selected?"text-foreground":"text-foreground-muted"}`}>{loading?t("loading"):selected?.selectedLabel??(selected?labelText(selected):hint)}</span><ChevronDown aria-hidden size={compact?12:16} className={`shrink-0 text-foreground-muted transition-transform duration-150 motion-reduce:transition-none ${expanded?"rotate-180 text-accent":""}`}/>
+    </button>
+    {(name||required)&&<input type="text" name={name} value={selectedValue} onChange={()=>{}} required={required} disabled={disabled||loading} tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" onInvalid={event=>{event.preventDefault();setInvalid(true);trigger.current?.focus();}}/>}
+    {(error||invalid)&&<p id={`${id}-error`} role="alert" className={`mt-1.5 ${font} text-xs text-red-300`}>{error?text(error):t("required")}</p>}
+    {hasOpened&&typeof document!=="undefined"&&createPortal(<div ref={menu} aria-hidden={!expanded} style={{fontFamily:position?.fontFamily,position:"fixed",top:position?.top??0,left:position?.left??0,width:position?.width??240,maxHeight:position?.maxHeight??320,opacity:expanded&&position?1:0,visibility:expanded&&position?"visible":"hidden",transform:`translateY(${expanded?0:position?.above?4:-4}px)`,pointerEvents:expanded?"auto":"none"}}
+      className={`z-[10000] flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-border ${variant==="public"?"bg-background":"bg-[#11110f]"} ${font} shadow-2xl ${expanded?"transition-[opacity,transform]":"transition-[opacity,transform,visibility]"} duration-150 ease-out motion-reduce:transition-none`}>
+      {searchable&&<div className="shrink-0 border-b border-border p-2"><div className="flex items-center gap-2 border border-border bg-background px-3"><Search aria-hidden size={14} className="shrink-0 text-foreground-muted"/><input ref={search} type="text" role="searchbox" aria-label={t("search")} aria-controls={`${id}-listbox`} aria-activedescendant={activeId} tabIndex={expanded?0:-1} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("search")} className="min-h-10 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-foreground-muted sm:text-sm"/></div></div>}
+      <div id={`${id}-listbox`} role="listbox" aria-label={ariaLabel??(label?text(label):hint)} className="admin-scrollbar min-h-0 overflow-y-auto overscroll-contain p-1.5">
+        {filtered.map((option,index)=><div id={optionId(index)} key={option.value} role="option" aria-selected={option.value===selectedValue} aria-disabled={option.disabled||undefined} onPointerDown={e=>e.preventDefault()} onPointerMove={e=>{if(e.pointerType==="mouse"&&!option.disabled)setActive(index);}} onClick={()=>choose(option)} className={`flex min-h-11 w-full items-center gap-3 rounded-[2px] px-3 py-2 text-left text-sm transition-colors ${option.value===selectedValue?"bg-accent/15 text-accent":index===active?"bg-surface text-foreground":"text-foreground-secondary hover:bg-surface hover:text-foreground"} ${option.disabled?"cursor-not-allowed opacity-40":"cursor-pointer"}`}>
+          {option.icon&&<span aria-hidden className="shrink-0">{option.icon}</span>}<span className="min-w-0 flex-1 break-words">{labelText(option)}</span>{option.value===selectedValue&&<Check aria-hidden size={14} className="shrink-0"/>}
+        </div>)}
+        {!filtered.length&&<p role="status" className="px-3 py-6 text-center text-sm text-foreground-muted">{loading?t("loading"):t("empty")}</p>}
+      </div>
+    </div>,document.body)}
+  </div>;
 }

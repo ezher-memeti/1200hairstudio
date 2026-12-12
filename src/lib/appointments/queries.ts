@@ -31,6 +31,13 @@ function addDaysToDateKey(dateKey: string, days: number) {
   )}-${String(nextDate.getDate()).padStart(2, "0")}`;
 }
 
+// Retained ciphertext is an internal delivery detail, never a UI/report field.
+function withoutManagementSecret(appointment: AppointmentRecord) {
+  const copy = {...appointment} as AppointmentRecord & {encrypted_manage_token?: unknown};
+  delete copy.encrypted_manage_token;
+  return copy;
+}
+
 function formatAppointmentSummary(
   appointment: AppointmentRecord,
   serviceName: string,
@@ -57,7 +64,7 @@ export async function getAppointmentsForCustomer(customerId: string) {
     return [] as AppointmentRecord[];
   }
 
-  return (data ?? []) as AppointmentRecord[];
+  return ((data ?? []) as AppointmentRecord[]).map(withoutManagementSecret);
 }
 
 export async function getCustomerAppointmentSummaries(
@@ -91,7 +98,7 @@ export async function getAdminAppointmentSummaries() {
     return [] as AdminAppointmentSummary[];
   }
 
-  const appointmentRows = appointments as AppointmentRecord[];
+  const appointmentRows = (appointments as AppointmentRecord[]).map(withoutManagementSecret);
   const customerIds = [
     ...new Set(
       appointmentRows
@@ -205,7 +212,7 @@ export async function getAdminAppointmentsInRange(startIso: string, endIso: stri
     return [] as AdminAppointmentDetail[];
   }
 
-  return enrichAdminAppointments(supabase, appointments as AppointmentRecord[]);
+  return enrichAdminAppointments(supabase, (appointments as AppointmentRecord[]).map(withoutManagementSecret));
 }
 
 export async function getAdminBusinessHours() {

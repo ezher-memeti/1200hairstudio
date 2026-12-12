@@ -1758,7 +1758,7 @@ export default function AdminAppointmentsView({
                   />
                 </label>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4">
                   <label className="space-y-2">
                     <span className="font-admin-primary text-[11px] uppercase tracking-[0.2em] text-foreground-muted">
                       {ui("m5a4bc8d69307")}</span>
@@ -1771,11 +1771,11 @@ export default function AdminAppointmentsView({
                       className="w-full border border-border bg-transparent px-4 py-3 font-admin-primary text-sm text-foreground outline-none transition-colors focus:border-foreground-secondary"
                     />
                   </label>
-                  <label className="space-y-2">
+                  <div className="space-y-2">
                     <span className="font-admin-primary text-[11px] uppercase tracking-[0.2em] text-foreground-muted">
                       {ui("m268cb76567b5")}</span>
-                    <InternationalPhoneInput key={createForm.customerId ?? "guest"} value={createForm.customerPhone} onChange={value => setCreateForm(current => ({...current,customerPhone:value}))} />
-                  </label>
+                    <InternationalPhoneInput variant="admin" key={createForm.customerId ?? "guest"} value={createForm.customerPhone} onChange={value => setCreateForm(current => ({...current,customerPhone:value}))} />
+                  </div>
                 </div>
               </div>
 

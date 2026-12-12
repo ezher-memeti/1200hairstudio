@@ -4,8 +4,9 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig = {
   reactStrictMode: true,
   // Suppress private bearer paths and customer OAuth callback codes in local request logs. Platform logs need operator controls.
-  logging: { incomingRequests: { ignore: [/\/api\/calendar\/customer-feed\//, /\/api\/customer\/integrations\/google-calendar\/callback/] } },
-  async headers() { return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] }]; },
+  logging: { incomingRequests: { ignore: [/\/booking\/manage\//, /\/api\/calendar\/customer-feed\//, /\/api\/customer\/integrations\/google-calendar\/callback/] } },
+  async headers() { return [
+    ...["/booking/manage/:token", "/:locale/booking/manage/:token"].map(source => ({source, headers:[{key:"Referrer-Policy",value:"no-referrer"},{key:"Cache-Control",value:"private, no-store"}]})),{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] }]; },
   images: {
     remotePatterns: [
       {

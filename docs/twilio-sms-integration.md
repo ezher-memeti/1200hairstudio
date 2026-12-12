@@ -348,3 +348,12 @@ customer notifications just to run the automated suite.
 - `src/lib/sms/core.ts`
 - `src/lib/sms/worker.ts`
 - `supabase/migrations/202612080004_admin_sms_confirmation_controls.sql`
+
+## Secure management links and new message formatting
+
+See [SMS appointment management](sms-appointment-management.md) for the complete
+EN/DE templates, measured two-segment bodies, required incremental migration
+`202612080005_sms_management_links.sql`, dedicated encryption-key configuration,
+legacy-token limitation and coordinated rollout. Apply that migration and configure
+the server-only key before deploying these template changes; no Twilio/scheduler
+configuration change is required.

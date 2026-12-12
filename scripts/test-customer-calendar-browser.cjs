@@ -305,7 +305,7 @@ if(url==="/api/calendar/appointment")return Response.json({success:true,eligible
           fullPage: true,
         });
       }
-      await page.getByRole("combobox").selectOption("60");
+      await page.getByRole("combobox").click();await page.getByRole("option",{name:require("../messages/"+locale+".json").adminCalendarUx.reminders["60"],exact:true}).click();
       await page
         .getByRole("button", { name: m.admin.save, exact: true })
         .click();

@@ -498,8 +498,8 @@ function DetailsStep({
           ["lastName", "Last Name", "text"],
           ["phone", "Phone", "tel"],
           ["email", "Email", "email"],
-        ].map(([key, label, type]) => (
-          <label key={key} className="space-y-3">
+        ].map(([key, label, type]) => { const Field = key === "phone" ? "div" : "label"; return (
+          <Field key={key} className={`space-y-3 ${key === "phone" || key === "email" ? "sm:col-span-2" : ""}`}>
             <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
               {uiText(label)}
             </span>
@@ -515,8 +515,8 @@ function DetailsStep({
               disabled={!canEditDetails}
               className="w-full border-0 border-b border-border bg-transparent pb-3 font-primary text-base text-foreground outline-none transition-colors placeholder:text-foreground-muted focus:border-foreground-secondary"
             />}
-          </label>
-        ))}
+          </Field>
+        );})}
       </div>
 
       <div className="space-y-4">

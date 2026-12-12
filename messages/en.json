@@ -2609,7 +2609,9 @@
         "CONFIRMATION_NOT_REQUESTED": "Confirmation SMS was not requested.",
         "PHONE_CORRECTION_REQUIRED": "Confirm saving the corrected phone number before enabling SMS."
       }
-    }
+    },
+    "previewLink": "Example link",
+    "syntheticLinkHelp": "Standalone tests use an intentionally invalid example management link. It cannot open a real booking."
   },
   "twilioFinance": {
     "heading": "Twilio SMS finances",
@@ -2733,5 +2735,13 @@
     "reportResultNote": "Operating result includes known SMS expenses only; other business operating expenses are not modeled.",
     "reportFxNote": "CHF conversion uses historical ECB reference rates on or before the usage date. Full precision and rate provenance remain in the saved snapshot and CSV audit.",
     "reportBalanceNote": "The displayed balance is at retrieval time, not a historical period balance."
+  },
+  "dropdown": {
+    "placeholder": "Select an option",
+    "search": "Search options",
+    "empty": "No options found",
+    "loading": "Loading…",
+    "required": "Select an option to continue.",
+    "clear": "Clear selection"
   }
 }

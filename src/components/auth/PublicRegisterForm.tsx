@@ -117,11 +117,11 @@ export default function PublicRegisterForm() {
           />
         </label>
 
-        <label className="block space-y-3 sm:col-span-2">
+        <div className="block space-y-3 sm:col-span-2">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
             {ui("m77064d526523")}</span>
           <InternationalPhoneInput value={phone} onChange={setPhone} required />
-        </label>
+        </div>
 
         <label className="block space-y-3">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">

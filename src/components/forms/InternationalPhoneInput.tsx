@@ -1,29 +1,52 @@
 "use client";
-import { useId, useState } from "react";
+import AdminSelect from "@/components/admin/AdminSelect";
+import Image from "next/image";
+import { useEffect, useId, useRef, useState } from "react";
 import { getCountries, getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
 import { useLocale, useTranslations } from "next-intl";
 import { parseContactPhone } from "@/lib/phone";
+import { nationalPhoneDisplay } from "@/lib/phone-presentation";
+import styles from "./InternationalPhoneInput.module.css";
 
-export default function InternationalPhoneInput({ value, onChange, name, required, disabled, className = "" }: {
-  value: string; onChange: (value: string) => void; name?: string; required?: boolean; disabled?: boolean; className?: string;
+function Flag({country}:{country:CountryCode}) {
+  return <Image src={`/flags/${country.toLowerCase()}.svg`} alt="" aria-hidden width={24} height={18} unoptimized className="h-[18px] w-6 shrink-0 object-contain"/>;
+}
+export default function InternationalPhoneInput({value,onChange,name,label,required,disabled,variant="public",className=""}:{
+  value:string;onChange:(value:string)=>void;name?:string;label?:string;required?:boolean;disabled?:boolean;variant?:"public"|"admin";className?:string;
 }) {
-  const t = useTranslations("sms.appointmentControls"), locale = useLocale(), id = useId();
-  const [selection, setSelection] = useState<CountryCode | "">(() => parseContactPhone(value)?.country ?? (value ? "" : "CH"));
-  const country = parseContactPhone(value)?.country ?? selection;
-  const countries = getCountries();
-  const names = new Intl.DisplayNames([locale], { type: "region" });
-  function update(raw: string, nextCountry = country) {
-    const parsed = parseContactPhone(raw, nextCountry || undefined);
-    onChange(parsed?.number ?? raw);
+  const t=useTranslations("sms.appointmentControls"),locale=useLocale(),id=useId();
+  const [country,setCountry]=useState<CountryCode|"">(()=>parseContactPhone(value)?.country??(value?"":"CH"));
+  const [draft,setDraft]=useState(()=>nationalPhoneDisplay(value));
+  const emitted=useRef(value), names=new Intl.DisplayNames([locale],{type:"region"});
+  useEffect(()=>{
+    if(value===emitted.current)return;
+    emitted.current=value;
+    setCountry(parseContactPhone(value)?.country??(value?"":"CH"));
+    setDraft(nationalPhoneDisplay(value));
+  },[value]);
+  function emit(next:string){emitted.current=next;onChange(next);}
+  function update(raw:string){
+    const parsed=parseContactPhone(raw,country||undefined),international=/^(\+|00)/.test(raw.trim());
+    if(parsed)setCountry(parsed.country);
+    setDraft(parsed&&international?nationalPhoneDisplay(parsed.number):raw);
+    emit(parsed?.number??raw);
   }
-  return <div className={`flex min-w-0 gap-2 ${className}`}>
-    <select aria-label={t("country")} value={country} disabled={disabled} onChange={e => {
-      const next = e.target.value as CountryCode; setSelection(next); update(value, next);
-    }} className="min-h-12 w-28 shrink-0 border border-border bg-background px-2 text-sm text-foreground outline-none focus-visible:border-accent">
-      <option value="">{t("selectCountry")}</option>
-      {["CH", ...countries.filter(c => c !== "CH")].map(c => <option key={c} value={c}>{names.of(c)} +{getCountryCallingCode(c as CountryCode)}</option>)}
-    </select>
-    <input id={id} aria-label={t("phone")} type="tel" inputMode="tel" autoComplete="tel" name={name} value={value} required={required} disabled={disabled}
-      onChange={e => update(e.target.value)} className="min-h-12 w-full min-w-0 border border-border bg-transparent px-3 text-base text-foreground outline-none focus-visible:border-accent sm:text-sm" />
+  function selectCountry(next:string){
+    const selected=next as CountryCode,parsed=parseContactPhone(draft,selected);
+    setCountry(parsed?.country??selected);setDraft(parsed?nationalPhoneDisplay(parsed.number):draft);
+    emit(parsed?.number??draft);
+  }
+  const countryDescription=country?`${names.of(country)} +${getCountryCallingCode(country)}`:t("selectCountry");
+  return <div className={`${styles.root} ${className}`}>
+    <span id={`${id}-country`} className="sr-only">{countryDescription}</span>
+    <div className={styles.fields}>
+      <div className={styles.country}>
+        <AdminSelect aria-label={t("country")} aria-describedby={`${id}-country`} variant={variant} integrated compact searchable menuMinWidth={280} placeholder={t("selectCountry")} value={country} disabled={disabled} onChange={selectCountry}
+          options={["CH",...getCountries().filter(code=>code!=="CH")].map(code=>({value:code,label:`${names.of(code)} +${getCountryCallingCode(code as CountryCode)}`,localize:false,searchText:code,
+            selectedLabel:<span aria-hidden className="inline-flex items-center gap-2 whitespace-nowrap text-sm"><Flag country={code as CountryCode}/><span>+{getCountryCallingCode(code as CountryCode)}</span></span>,icon:<Flag country={code as CountryCode}/>}))}/>
+      </div>
+      <input id={id} aria-label={label??t("phone")} type="tel" inputMode="tel" autoComplete="tel-national" value={draft} required={required} disabled={disabled} onChange={event=>update(event.target.value)} onBlur={()=>setDraft(nationalPhoneDisplay(draft,country||undefined))} className={styles.number}/>
+    </div>
+    {name&&<input type="hidden" name={name} value={value} disabled={disabled}/>}
   </div>;
 }
