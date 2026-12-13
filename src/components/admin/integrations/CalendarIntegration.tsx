@@ -93,6 +93,7 @@ const codes = [
   "connected",
   "saved",
   "queued",
+  "upToDate", "syncQueued", "syncChecking", "syncAttention",
 ];
 export default function CalendarIntegration({
   compact = false,
@@ -119,7 +120,7 @@ export default function CalendarIntegration({
   const [names, setNames] = useState(false),
     [language, setLanguage] = useState("de"),
     [calendarId, setCalendarId] = useState("");
-  const [confirm, setConfirm] = useState<"disconnect" | "replace" | null>(null),
+  const [confirm, setConfirm] = useState<"disconnect" | "replace" | "verify" | null>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const notice = useCallback((error: unknown) => {
     const code = error instanceof Error ? error.message : "unavailable";
@@ -181,9 +182,10 @@ export default function CalendarIntegration({
     setBusy(true);
     setMessage("");
     try {
-      await calendarRequest(name, body);
+      const result = await calendarRequest(name, body);
       setConfirm(null);
       setMessage(
+        name === "sync" && ["upToDate", "syncQueued", "syncChecking", "syncAttention"].includes(result.code) ? result.code :
         name === "settings"
           ? "saved"
           : name === "disconnect"
@@ -262,6 +264,7 @@ export default function CalendarIntegration({
       )),
   );
   const feedback =
+    ["upToDate", "syncQueued", "syncChecking", "syncAttention"].includes(message) ? t(message) :
     message === "queued"
       ? ux("queued")
       : message === "connected"
@@ -277,7 +280,7 @@ export default function CalendarIntegration({
                   ? ux("reconnectHelp")
                   : ux("requestFailed")
           : "";
-  useActionToast(compact ? (message ? text(message) : "") : feedback, ["saved", "connected", "disconnected"].includes(message) ? "success" : ["queued", "draining"].includes(message) ? "info" : "error");
+  useActionToast(compact ? (message ? text(message) : "") : feedback, ["saved", "connected", "disconnected", "upToDate"].includes(message) ? "success" : ["queued", "draining", "syncQueued", "syncChecking", "syncAttention"].includes(message) ? "info" : "error");
   if (compact)
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-3 border border-border px-3 py-2 text-xs text-foreground-muted">
@@ -632,6 +635,7 @@ export default function CalendarIntegration({
                   >
                     {t("sync")}
                   </button>
+                  <button type="button" className={button} disabled={busy || !integration.sync_enabled} onClick={() => setConfirm("verify")}>{t("verifyExternal")}</button>
                   {data.failed > 0 && (
                     <button
                       type="button"
@@ -754,7 +758,7 @@ export default function CalendarIntegration({
           </button>
         </div>
         <p className="mt-4 text-sm leading-6 text-foreground-secondary">
-          {t(confirm === "replace" ? "replaceHelp" : "disconnectHelp")}
+          {t(confirm === "verify" ? "verifyHelp" : confirm === "replace" ? "replaceHelp" : "disconnectHelp")}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button

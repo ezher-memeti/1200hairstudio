@@ -4,7 +4,7 @@ const assert = require("node:assert/strict"),
   path = require("node:path"),
   ts = require("typescript");
 function loader(mocks = {}) {
-  mocks={"@/lib/auth/signup-state":{signupState:async()=>({required:false})},...mocks};
+  mocks={"@/lib/background/incremental-calendar":{syncCalendarIncrementally:async()=>({code:"upToDate",queued:0,pending:0})},"@/lib/auth/signup-state":{signupState:async()=>({required:false})},...mocks};
   const cache = {};
   return function load(file) {
     file = path.resolve(file);
@@ -629,6 +629,11 @@ const query = (data, error = null) => {
       (await api.customerCalendarApi(request({}), "rotate")).status,
       400,
     );
+    const callsBeforeSync = apiCalls;
+    assert.equal((await (await api.customerCalendarApi(request({}), "sync")).json()).code,"upToDate");
+    assert.equal(apiCalls,callsBeforeSync,"customer Sync Now never resets connection epoch or forces a scan");
+    assert.equal((await api.customerCalendarApi(request({}), "verify")).status,400,"full verification requires confirmation");
+    assert.equal((await (await api.customerCalendarApi(request({confirm:true}), "verify")).json()).code,"syncQueued");
     const result = await (
       await api.customerCalendarApi(request({}), "apple")
     ).json();

@@ -1,4 +1,5 @@
 import "server-only";
+import { syncCalendarIncrementally } from "@/lib/background/incremental-calendar";
 import { readCustomerCalendarStatus } from "./status";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,6 +28,8 @@ import { CustomerCalendarProvider } from "./provider";
 import { provisionCustomerCalendar } from "./oauth";
 export type CustomerAction =
   | "confirm-apple"
+  | "sync"
+  | "verify"
   | "status"
   | "apple"
   | "rotate"
@@ -59,6 +62,7 @@ export async function customerCalendarApi(
       settings = await calendarSettings(db, config.environment);
     const body = await customerInput(request),
       allowed = [
+        "verify",
         "confirm-apple",
         "apple",
         "rotate",
@@ -73,6 +77,7 @@ export async function customerCalendarApi(
       throw new Error("invalid_request");
     if (
       [
+        "verify",
         "confirm-apple",
         "rotate",
         "revoke",
@@ -138,6 +143,18 @@ export async function customerCalendarApi(
         p_environment: config.environment,
       });
       return customerJson({ success: true });
+    }
+    if (["sync", "verify", "resume"].includes(action)) {
+      const integration = await customerIntegration(db, customer.id, user.id, config.environment);
+      if (!integration) throw new Error("not_connected");
+      if (action === "verify") {
+        await ccRpc(db, "cc_control", { p_user: user.id, p_environment: config.environment, p_action: "recover" });
+        await ccRpc(db, "cc_scan_one", { p_id: integration.id, p_environment: config.environment, p_test_ids: config.testIds, p_force: true });
+        return customerJson({ success: true, code: "syncQueued" });
+      }
+      if (action === "sync" || integration.status === "connected" && integration.sync_enabled) {
+        return customerJson({ success: true, ...await syncCalendarIncrementally(db, { kind: "customer", integration, environment: config.environment, user: user.id, origin: config.origin, testIds: config.testIds, settings: settings! }) });
+      }
     }
     const result = await ccRpc<string>(db, "cc_control", {
       p_user: user.id,

@@ -1,6 +1,7 @@
 // Synthetic fixtures and mocked SDK/database only. No .env or external network requests.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 function loader(mocks={}) {
+ mocks={"@/lib/background/incremental-calendar":{syncCalendarIncrementally:async()=>({code:"upToDate",queued:0,pending:0})},...mocks};
  const cache={};return function load(file){file=path.resolve(file);if(cache[file])return cache[file].exports;const mod={exports:{}};cache[file]=mod;
  const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true,resolveJsonModule:true}}).outputText;
  new Function('require','module','exports',source)(name=>{
@@ -83,11 +84,14 @@ const env={GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CALENDAR_CLIENT_ID:'synthetic-c
  await healthWorker.processCalendarJobs();assert.equal(healthCalls.find(([n])=>n==='gc_finish')[1].p_error,'rate_limited');assert.ok(healthCalls.find(([n])=>n==='gc_finish')[1].p_retry_seconds>=600);
  healthCalls.length=0;healthClaimed=false;healthFailure={response:{status:401}};await healthWorker.processCalendarJobs();assert.ok(healthCalls.some(([n,a])=>n==='gc_problem'&&a.p_code==='authorization'&&a.p_pause));assert.equal(healthCalls.find(([n])=>n==='gc_finish')[1].p_retry_seconds,null);
  // Protected API, CSRF and disabled configuration. No DB query when disabled.
- let user={id},role='admin',enabled=false,dbCalls=0;
- const api=loader({'./oauth':{setupCalendar:async()=>{}},'@/lib/auth/customer':{getCurrentUserRole:async()=>({user,role})},'@/lib/supabase/admin':{createAdminClient:()=>{dbCalls++;return db;}},'./config':{...configModule,configuration:()=>enabled?config:null},'./store':{integrationFor:async()=>integration,rpc:async()=>true,credentialFor:async()=>null}})('src/lib/google-calendar/api.ts');
+ let user={id},role='admin',enabled=false,dbCalls=0;const adminRpcCalls=[];
+ const api=loader({'./oauth':{setupCalendar:async()=>{}},'@/lib/auth/customer':{getCurrentUserRole:async()=>({user,role})},'@/lib/supabase/admin':{createAdminClient:()=>{dbCalls++;return db;}},'./config':{...configModule,configuration:()=>enabled?config:null},'./store':{integrationFor:async()=>integration,rpc:async(_db,name,args)=>{adminRpcCalls.push([name,args]);return true;},credentialFor:async()=>null}})('src/lib/google-calendar/api.ts');
  const req=(data={},headers={})=>new Request(config.origin+'/api/admin/integrations/google-calendar/settings',{method:'POST',headers:{'content-type':'application/json','x-calendar-admin':'1',origin:config.origin,...headers},body:JSON.stringify(data)});
  user=null;assert.equal((await api.handleCalendar(req(),'settings')).status,401);user={id};role='customer';assert.equal((await api.handleCalendar(req(),'settings')).status,403);role='admin';
  assert.equal((await api.handleCalendar(req(),'status')).status,200);assert.equal(dbCalls,0);assert.equal((await api.handleCalendar(req(),'settings')).status,503);enabled=true;
+ assert.equal((await (await api.handleCalendar(req(),'sync')).json()).code,'upToDate');assert.equal(adminRpcCalls.length,0,'incremental Sync Now never calls forced scans/control');
+ assert.equal((await api.handleCalendar(req({confirm:false}),'verify')).status,400);
+ assert.equal((await api.handleCalendar(req({confirm:true}),'verify')).status,200);assert(adminRpcCalls.some(([name,args])=>name==='gc_scan'&&args.p_force===true));
  const oldWarn=console.warn;console.warn=()=>{};
  try {assert.equal((await api.handleCalendar(req({}, {origin:'https://evil.invalid'}),'settings')).status,403);assert.equal((await api.handleCalendar(req({arbitrary:true}),'settings')).status,400);assert.equal((await api.handleCalendar(req({enabled:'yes'}),'settings')).status,400);assert.equal((await api.handleCalendar(req({confirm:false}),'disconnect')).status,400);}finally{console.warn=oldWarn;}
  const readQuery={select(){return this;},eq(){return this;},in(){return this;},order(){return this;},limit(){return this;},then(resolve,reject){return Promise.resolve({data:[],count:0,error:null}).then(resolve,reject);}};

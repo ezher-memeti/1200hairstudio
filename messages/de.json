@@ -1,4 +1,12 @@
 {
+  "customerNavigation": {
+    "label": "Kontonavigation",
+    "overview": "Übersicht",
+    "appointments": "Termine",
+    "loyalty": "Treue",
+    "receipts": "Belege",
+    "account": "Konto"
+  },
   "ui": {
     "mb5bc3c4a843b": "E-Mail-Verlauf wird geladen",
     "ma507bcb0e236": "Kundenkommunikation",
@@ -2092,6 +2100,12 @@
     "business": "Unternehmen"
   },
   "googleCalendar": {
+    "upToDate": "Der Kalender ist auf dem neuesten Stand.",
+    "syncQueued": "Kalenderaktualisierungen wurden eingereiht.",
+    "syncChecking": "Eine Synchronisierungsprüfung läuft bereits.",
+    "syncAttention": "Einige Kalenderaufträge benötigen Aufmerksamkeit. Prüfe fehlgeschlagene Aufträge oder verbinde den Kalender erneut.",
+    "verifyExternal": "Google-Kalendertermine überprüfen",
+    "verifyHelp": "Alle berechtigten Termine direkt bei Google prüfen? Externe Änderungen können zurückgesetzt und gelöschte Termine neu erstellt werden. Dies verursacht zusätzliche Google-API-Anfragen.",
     "heading": "Kalenderintegration",
     "description": "Einseitige Terminsynchronisierung mit einem eigenen Google-Kalender. Supabase bleibt die massgebliche Datenquelle.",
     "configuration": "Richte die separaten Kalender-OAuth-Zugangsdaten, den Verschlüsselungsschlüssel und den Worker vor dem Verbinden ein.",
@@ -2245,6 +2259,13 @@
     "accessibleLabel": "Google-Bewertung für 1200 Hairstudio schreiben (öffnet in einem neuen Tab)"
   },
   "customerCalendar": {
+    "upToDate": "Der Kalender ist auf dem neuesten Stand.",
+    "syncQueued": "Kalenderaktualisierungen wurden eingereiht.",
+    "syncChecking": "Eine Synchronisierungsprüfung läuft bereits.",
+    "syncAttention": "Einige Kalenderaufträge benötigen Aufmerksamkeit. Prüfe fehlgeschlagene Aufträge oder verbinde den Kalender erneut.",
+    "verifyExternal": "Google-Kalendertermine überprüfen",
+    "verifyHelp": "Alle berechtigten Termine direkt bei Google prüfen? Externe Änderungen können zurückgesetzt und gelöschte Termine neu erstellt werden. Dies verursacht zusätzliche Google-API-Anfragen.",
+    "sync": "Jetzt synchronisieren",
     "heading": "Kalenderintegration",
     "intro": "Verbinde deinen Kalender einmalig, damit deine Termine automatisch erscheinen. Die Einrichtung ist freiwillig.",
     "google": "Google Kalender",

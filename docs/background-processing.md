@@ -1,3 +1,5 @@
+> Sync Now uses the separate incremental path in [incremental-calendar-sync.md](./incremental-calendar-sync.md), requiring migration `202612130004_incremental_calendar_sync.sql`. Sync Now no longer invokes full verification; daily checks and a separately confirmed verification action remain available.
+
 # Background processing and Vercel usage
 
 ## Findings in the repository

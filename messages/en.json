@@ -1,4 +1,12 @@
 {
+  "customerNavigation": {
+    "label": "Account navigation",
+    "overview": "Overview",
+    "appointments": "Bookings",
+    "loyalty": "Loyalty",
+    "receipts": "Receipts",
+    "account": "Account"
+  },
   "ui": {
     "mb5bc3c4a843b": "Loading email history",
     "ma507bcb0e236": "Customer Communications",
@@ -2092,6 +2100,12 @@
     "business": "Business"
   },
   "googleCalendar": {
+    "upToDate": "Calendar is up to date.",
+    "syncQueued": "Calendar updates queued.",
+    "syncChecking": "A synchronization check is already in progress.",
+    "syncAttention": "Some calendar jobs need attention. Review failed jobs or reconnect the calendar.",
+    "verifyExternal": "Verify Google Calendar events",
+    "verifyHelp": "Check all eligible events directly with Google. External edits may be restored and deleted events recreated. This makes additional Google API requests. Continue?",
     "heading": "Calendar Integration",
     "description": "One-way appointment synchronization to a dedicated Google Calendar. Supabase remains authoritative.",
     "configuration": "Configure the dedicated Calendar OAuth credentials, encryption key and worker before connecting.",
@@ -2245,6 +2259,13 @@
     "accessibleLabel": "Write a Google review for 1200 Hairstudio (opens in a new tab)"
   },
   "customerCalendar": {
+    "upToDate": "Calendar is up to date.",
+    "syncQueued": "Calendar updates queued.",
+    "syncChecking": "A synchronization check is already in progress.",
+    "syncAttention": "Some calendar jobs need attention. Review failed jobs or reconnect the calendar.",
+    "verifyExternal": "Verify Google Calendar events",
+    "verifyHelp": "Check all eligible events directly with Google. External edits may be restored and deleted events recreated. This makes additional Google API requests. Continue?",
+    "sync": "Sync now",
     "heading": "Calendar Integration",
     "intro": "Connect once to keep your appointments in your personal calendar. Setup is optional.",
     "google": "Google Calendar",

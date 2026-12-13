@@ -1,4 +1,5 @@
 import "server-only";
+import { syncCalendarIncrementally } from "@/lib/background/incremental-calendar";
 import { getCurrentUserRole } from "@/lib/auth/customer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushId } from "@/lib/push/preferences";
@@ -9,7 +10,7 @@ import { input, json } from "./http";
 import { credentialFor, integrationFor, rpc } from "./store";
 import { CalendarProvider, failure } from "./provider";
 import { setupCalendar } from "./oauth";
-export type CalendarAction = "status" | "settings" | "sync" | "retry" | "disconnect" | "recover" | "replace";
+export type CalendarAction = "status" | "settings" | "sync" | "verify" | "retry" | "disconnect" | "recover" | "replace";
 export function googleEventLink(event: string, calendar: string) { return `https://calendar.google.com/calendar/event?eid=${Buffer.from(`${event} ${calendar}`).toString("base64url")}`; }
 export async function handleCalendar(request: Request, action: CalendarAction) {
   try {
@@ -46,9 +47,9 @@ export async function handleCalendar(request: Request, action: CalendarAction) {
     }
     const body = await input(request);
     if (!integration) return json({ success: false, code: "not_connected" }, 409);
-    const allowed = action === "settings" ? ["enabled", "includeCustomerName", "locale"] : action === "retry" ? ["appointmentId"] : ["recover", "replace", "disconnect"].includes(action) ? ["confirm", ...(action === "recover" ? ["calendarId"] : [])] : [];
+    const allowed = action === "settings" ? ["enabled", "includeCustomerName", "locale"] : action === "retry" ? ["appointmentId"] : ["recover", "replace", "disconnect", "verify"].includes(action) ? ["confirm", ...(action === "recover" ? ["calendarId"] : [])] : [];
     if (Object.keys(body).some(k => !allowed.includes(k))) throw new Error("invalid_request");
-    if (["disconnect", "recover", "replace"].includes(action) && body.confirm !== true) throw new Error("invalid_request");
+    if (["disconnect", "recover", "replace", "verify"].includes(action) && body.confirm !== true) throw new Error("invalid_request");
     if (action === "settings") {
       if (Object.keys(body).length === 0 || (body.enabled !== undefined && typeof body.enabled !== "boolean") || (body.includeCustomerName !== undefined && typeof body.includeCustomerName !== "boolean") || (body.locale !== undefined && !["de", "en"].includes(String(body.locale)))) throw new Error("invalid_request");
       await rpc(db, "gc_control", { p_id: integration.id, p_environment: config.environment, p_action: "settings", p_enable: body.enabled ?? null, p_locale: body.locale ?? null, p_names: body.includeCustomerName ?? null });
@@ -57,6 +58,8 @@ export async function handleCalendar(request: Request, action: CalendarAction) {
       const status = await rpc<string>(db, "gc_control", { p_id: integration.id, p_environment: config.environment, p_action: "disconnect" });
       return json({ success: status === "disconnected", code: status }, status === "disconnected" ? 200 : 409);
     } else if (action === "sync") {
+      return json({ success: true, ...await syncCalendarIncrementally(db, { kind: "admin", integration, environment: config.environment, user: user.id, origin: config.origin, testIds: config.testIds }) });
+    } else if (action === "verify") {
       await rpc(db, "gc_control", { p_id: integration.id, p_environment: config.environment, p_action: "sync" });
       await rpc(db, "gc_scan", { p_id: integration.id, p_environment: config.environment, p_force: true, p_test_ids: config.testIds });
     } else if (action === "retry") {

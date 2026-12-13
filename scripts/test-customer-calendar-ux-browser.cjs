@@ -163,7 +163,7 @@ const root = process.cwd(),
         if (action === "confirm-apple") window.__state.apple.confirmed = true;
         if (action === "revoke") window.__state.apple.active = false;
         if (action === "rotate") window.__state.apple.confirmed = false;
-        return Response.json({ success: true });
+        return Response.json({ success: true, ...(action === "sync" ? {code:"upToDate"}: {}) });
       };
     });
     for (const locale of ["en", "de"]) {
@@ -198,6 +198,11 @@ const root = process.cwd(),
               .count(),
             0,
           );
+          if (scenario === "google") {
+            await page.getByRole("button", { name: settings.sync, exact: true }).click();
+            await page.locator("li[data-tone]").filter({hasText:settings.upToDate}).waitFor();
+            assert.equal(await page.evaluate(()=>window.__actions.at(-1).action),"sync");
+          }
         } else if (scenario !== "cancelled")
           await page
             .getByRole("button", { name: m.add, exact: true })
@@ -300,6 +305,18 @@ const root = process.cwd(),
         .waitFor();
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
+        if (width < 768) {
+          const labels = require("../messages/" + locale + ".json").customerNavigation;
+          const navigation = page.getByRole("navigation", { name: labels.label, exact: true });
+          for (const section of ["overview", "appointments", "loyalty", "receipts", "account"]) {
+            const item = navigation.getByRole("button", { name: labels[section], exact: true });
+            await item.click();
+            assert.equal(await item.getAttribute("aria-current"), "location");
+            assert.equal(await navigation.locator("[aria-current]").count(), 1);
+          }
+          // Restore the overview before the existing calendar-management assertion.
+          await navigation.getByRole("button", { name: labels.overview, exact: true }).click();
+        }
         assert(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,

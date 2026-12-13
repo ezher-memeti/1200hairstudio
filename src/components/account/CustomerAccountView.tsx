@@ -1,5 +1,6 @@
 "use client";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
+import CustomerMobileNavigation, { type CustomerAccountTab } from "@/components/account/CustomerMobileNavigation";
 import PhoneVerification from "@/components/account/PhoneVerification";
 import SmsPreferenceControl from "@/components/sms/SmsPreferenceControl";
 import { useLocale as useInterfaceLocale } from "next-intl";
@@ -36,7 +37,7 @@ import type { CustomerLoyaltySummary } from "@/lib/loyalty/customer-summary";
 import RecurringBookingManager from "@/components/recurring-bookings/RecurringBookingManager";
 import type { RecurringBookingRecord } from "@/lib/recurring-bookings/types";
 
-type Tab = "overview" | "appointments" | "loyalty" | "receipts" | "account";
+type Tab = CustomerAccountTab;
 type AppointmentFilter = "upcoming" | "past" | "cancelled";
 type Props = {
   initialTab?: "overview" | "account";
@@ -102,7 +103,7 @@ export default function CustomerAccountView(props: Props) {
   async function logout() { setIsLoggingOut(true); await createClient().auth.signOut(); router.push("/login"); router.refresh(); }
   function deleteAccount() { startDeleteTransition(async () => { const result = await deleteCustomerAccount(); if (result.error) return setFeedback(result.error); await createClient().auth.signOut(); router.push("/"); router.refresh(); }); }
 
-  return <div className="min-w-0 pb-20 md:pb-0"><PhoneVerification profileVisible={tab === "account"}/>
+  return <div className="min-w-0"><PhoneVerification profileVisible={tab === "account"}/>
     <header className="flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between"><div className="min-w-0"><p className="text-[10px] uppercase tracking-[.3em] text-accent">{ui("mb51b2b0d62c7")}</p><h1 className="mt-3 break-words font-display text-3xl font-semibold uppercase leading-none tracking-[-.04em] text-foreground sm:text-5xl">{customer.full_name}</h1></div><Link href="/#booking" className="inline-flex min-h-12 w-full items-center justify-center bg-accent px-6 text-xs uppercase tracking-[.18em] text-background sm:w-auto">{ui("meb7df6f7d7ea")}</Link></header>
 
     <nav aria-label={ui("m11b4fe2ce156")} className="hidden border-b border-border md:flex">{tabs.map(([value, desktop]) => <button key={value} onClick={() => changeTab(value)} className={`min-h-14 border-b-2 px-5 text-[10px] uppercase tracking-[.18em] ${tab === value ? "border-accent text-accent" : "border-transparent text-foreground-muted hover:text-foreground"}`}>{displayText(desktop)}</button>)}</nav>
@@ -115,7 +116,7 @@ export default function CustomerAccountView(props: Props) {
       {tab === "account" ? <AccountView customer={customer} fullName={fullName} phone={customer.phone || ""} setFullName={setFullName} setPhone={setPhone} editing={editing} setEditing={setEditing} saveProfile={saveProfile} feedback={feedback} isPending={isPending} marketingStatus={marketingStatus} marketingFeedback={marketingFeedback} isMarketingPending={isMarketingPending} confirmUnsubscribe={confirmUnsubscribe} setConfirmUnsubscribe={setConfirmUnsubscribe} updateMarketing={updateMarketing} logout={logout} isLoggingOut={isLoggingOut} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} deleteAccount={deleteAccount} isDeleting={isDeleting} /> : null}
     </main>
 
-    <nav aria-label={ui("m024320c2a2f7")} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">{tabs.map(([value,, mobile]) => <button key={value} onClick={() => changeTab(value)} className={`min-h-16 px-1 text-[8px] uppercase tracking-[.06em] ${tab === value ? "text-accent" : "text-foreground-muted"}`}>{displayText(mobile)}</button>)}</nav>
+    <CustomerMobileNavigation activeTab={tab} onNavigate={changeTab} />
   </div>;
 }
 

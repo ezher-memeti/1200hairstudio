@@ -50,7 +50,7 @@ export default function CustomerCalendarSection() {
     [urls, setUrls] = useState<{ https: string; webcal: string } | null>(null),
     [copied, setCopied] = useState(false),
     [confirm, setConfirm] = useState<
-      "disconnect" | "revoke" | "rotate" | "replace" | null
+      "disconnect" | "revoke" | "rotate" | "replace" | "verify" | null
     >(null),
     dialog = useRef<HTMLDialogElement>(null),
     urlField = useRef<HTMLInputElement>(null),
@@ -90,9 +90,10 @@ export default function CustomerCalendarSection() {
     setNotice("");
     try {
       const result = await customerCalendarRequest<{
+        code?: string;
         https?: string;
         webcal?: string;
-      }>(name, ["apple", "resume"].includes(name) ? {} : { confirm: true });
+      }>(name, ["apple", "resume", "sync"].includes(name) ? {} : { confirm: true });
       if (result.https && result.webcal) {
         setUrls({ https: result.https, webcal: result.webcal });
         setCopied(false);
@@ -100,6 +101,7 @@ export default function CustomerCalendarSection() {
           window.open(result.webcal, "_self", "noopener,noreferrer");
       }
       if (name === "revoke") setUrls(null);
+      if (["sync", "verify"].includes(name)) setNotice(result.code ?? "syncQueued");
       setConfirm(null);
       await load();
       window.dispatchEvent(new Event("customer-calendar-updated"));
@@ -120,7 +122,7 @@ export default function CustomerCalendarSection() {
       setNotice("copy");
     }
   }
-  useActionToast(notice ? (notice === "copy" ? t("copyUnavailable") : message(notice)) : "", notice === "copy" ? "warning" : ["connected", "saved", "disconnected"].includes(notice) ? "success" : "error");
+  useActionToast(notice ? (notice === "copy" ? t("copyUnavailable") : ["upToDate", "syncQueued", "syncChecking", "syncAttention"].includes(notice) ? t(notice) : message(notice)) : "", notice === "copy" ? "warning" : ["connected", "saved", "disconnected", "upToDate"].includes(notice) ? "success" : ["syncQueued", "syncChecking", "syncAttention"].includes(notice) ? "info" : "error");
   if (!data)
     return (
       <section
@@ -220,6 +222,10 @@ export default function CustomerCalendarSection() {
                 {t("disconnect")}
               </button>
             )}
+            {data.google?.enabled && data.googleEnabled && <>
+              <button type="button" className={button} disabled={busy} onClick={() => action("sync")}>{t("sync")}</button>
+              <button type="button" className={button} disabled={busy} onClick={() => setConfirm("verify")}>{t("verifyExternal")}</button>
+            </>}
             {data.google?.canResume && data.googleEnabled && (
               <button
                 type="button"
@@ -380,7 +386,7 @@ export default function CustomerCalendarSection() {
         </h3>
         <p className="mt-3 text-xs leading-6 text-foreground-secondary">
           {t(
-            confirm === "replace"
+            confirm === "verify" ? "verifyHelp" : confirm === "replace"
               ? "replaceHelp"
               : confirm === "rotate"
                 ? "rotateHelp"

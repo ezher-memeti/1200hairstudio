@@ -4,12 +4,9 @@ import { randomInt } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeLogDetails } from "@/lib/logging";
 import { getBusinessSettings } from "@/lib/admin/runtime-settings";
-import { businessAddress } from "@/lib/business/identity";
+import { customerCalendarDisplay } from "./display";
 import { getZurichDateKeyFromIso } from "@/lib/appointments/date-utils";
 import { calendarTodayInZurich } from "@/lib/calendar/date-policy";
-import { createTranslator } from "next-intl";
-import en from "../../../messages/en.json";
-import de from "../../../messages/de.json";
 import {
   customerCalendarConfiguration,
   type CustomerCalendarConfig,
@@ -28,7 +25,6 @@ import {
   eligibleCustomerAppointment,
   ownsCustomerEvent,
   type CustomerCalendarAppointment,
-  type CalendarDisplay,
 } from "./events";
 import { CustomerCalendarProvider, CalendarFailure, failure } from "./provider";
 import type {
@@ -142,21 +138,7 @@ export async function reconcileCustomerJob(
   ]);
   if (service.error || customer.error || !service.data?.name || !customer.data)
     throw new Error("storage");
-  const locale = customer.data.preferred_locale === "en" ? "en" : "de",
-    t = createTranslator({ locale, messages: locale === "en" ? en : de });
-  const display: CalendarDisplay = {
-    locale,
-    service:
-      locale === "de" && service.data.name_de?.trim()
-        ? service.data.name_de
-        : service.data.name,
-    location: [
-      business.businessName,
-      ...businessAddress(business, locale),
-    ].join(", "),
-    description: `${t("customerCalendar.eventDescription")}\n${config.origin}/${locale}/account`,
-    reminder: settings.reminder_minutes,
-  };
+  const display = customerCalendarDisplay(settings, service.data, customer.data, business, config.origin);
   const body = customerEvent(appointment, display, integration),
     desired = customerManagedHash(body);
   if (!mapping) {

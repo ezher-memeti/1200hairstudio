@@ -214,7 +214,7 @@ const root = process.cwd(),
           integration.status = "disconnected";
           integration.sync_enabled = false;
         }
-        return Response.json({ success: true });
+        return Response.json({ success: true, ...(action === "sync" ? {code:"upToDate"}: {}) });
       };
     });
     for (const locale of ["en", "de"]) {
@@ -449,7 +449,7 @@ const root = process.cwd(),
             .getByRole("button", { name: m.sync, exact: true })
             .click();
           await page.locator("li[data-tone]")
-            .filter({ hasText: u.queued })
+            .filter({ hasText: m.upToDate })
             .waitFor();
           await studio
             .getByRole("button", { name: m.disconnect, exact: true })

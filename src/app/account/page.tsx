@@ -1,3 +1,5 @@
+import type { Viewport } from "next";
+import mobileNavigation from "@/components/account/CustomerMobileNavigation.module.css";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import CustomerAccountView from "@/components/account/CustomerAccountView";
@@ -12,6 +14,8 @@ import { getCustomerManagementCapabilities } from "@/lib/booking/policy";
 import { getReceiptsForCustomer } from "@/lib/receipts/server";
 import { getMyLoyaltySummary } from "@/lib/loyalty/customer-summary";
 import { getRecurringBookings } from "@/lib/recurring-bookings/service";
+
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default async function AccountPage({ searchParams }: { searchParams?: Promise<{ section?: string; calendar?: string }> }) {
   const query = await searchParams;
@@ -51,7 +55,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
   );
 
   return (
-    <>
+    <div className={mobileNavigation.page}>
       <Header />
       <main className="bg-background">
         <section className="page-container py-12 sm:py-16 lg:py-20">
@@ -78,6 +82,6 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
         </section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }
