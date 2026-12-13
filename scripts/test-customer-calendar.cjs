@@ -5,6 +5,7 @@ const assert = require("node:assert/strict"),
   ts = require("typescript"),
   { createHmac } = require("node:crypto");
 function loader(mocks = {}) {
+  mocks={"@/lib/auth/signup-state":{signupState:async()=>({required:false})},...mocks};
   const cache = {};
   return function load(file) {
     file = path.resolve(file);

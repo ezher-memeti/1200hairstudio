@@ -84,18 +84,19 @@ export async function removeAccountRecurringAppointment(appointmentId: string) {
 export async function updateCustomerAccount(formData: FormData) {
   try {
     const fullName = (formData.get("fullName") ?? "").toString().trim();
-    const phone = canonicalContactPhone((formData.get("phone") ?? "").toString());
+    const phone = formData.has("phone") ? canonicalContactPhone((formData.get("phone") ?? "").toString()) : undefined;
 
     if (!fullName) {
       return { error: "Full name is required." };
     }
 
     const { supabase } = await requireCustomerUser();
-    await ensureCustomerRecord(fullName, phone);
+    const customer = await ensureCustomerRecord(fullName);
+    if (phone !== undefined && phone !== canonicalContactPhone(customer.phone ?? "")) return { error: "Phone changes for registered accounts require customer verification." };
 
     const { error } = await supabase.rpc("update_my_customer_profile", {
       p_full_name: fullName,
-      p_phone: phone,
+      p_phone: customer.phone || null,
     });
 
     if (error) {

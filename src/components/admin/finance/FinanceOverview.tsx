@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import SingleBars from "./SingleBars";
 import TwilioFinancePanel from "@/components/admin/twilio-finance/TwilioFinancePanel";
 import { useFinanceFormatters } from "./use-finance-formatters";
@@ -61,9 +62,10 @@ export default function FinanceOverview({initialComparison}:{initialComparison:F
     {label:"Outstanding",metricKey:"outstandingAmount",value:formatMoney(totals.outstandingAmount)},
   ];
 
+  useActionToast(feedback && uiText(feedback), "error");
   return <div className="space-y-7">
     <div className="flex flex-col gap-4 border border-border bg-surface p-4 lg:flex-row lg:items-end lg:justify-between"><div className="grid gap-3 sm:grid-cols-2"><AdminSelect label={ui("m5bbe3359f98c")} value={range} onChange={(value)=>setRange(value as ComparisonRange)} options={RANGES}/><AdminSelect label={ui("md7d2f74472e6")} value="previous" onChange={()=>undefined} options={[{value:"previous",label:"Previous Period"}]}/></div>{range==="custom"?<div className="grid gap-3 sm:grid-cols-2"><DateTimePicker mode="date" label={ui("m3f66052a107e")} value={customStart} onChange={setCustomStart}/><DateTimePicker mode="date" label={ui("mae79ea1e9c63")} value={customEnd} onChange={setCustomEnd}/></div>:null}<p className="text-xs uppercase tracking-[0.14em] text-foreground-muted">{uiText(pending?"Updating…":`${comparison.current.start} — ${comparison.current.end}`)}</p></div>
-    {feedback?<p className="text-sm text-rose-300">{uiText(feedback)}</p>:null}
+
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(({metricKey,...metric})=><MetricCard key={metricKey} {...metric} change={comparison.changes[metricKey]}/>)}</div>
     <TwilioFinancePanel view="finance" startDate={comparison.current.start} endDate={comparison.current.end} previousStartDate={comparison.previous.start} previousEndDate={comparison.previous.end}/>
     <Chart title={ui("m5ffdf3d30953")} subtitle={uiText("Net revenue · current versus equivalent previous period")}><ComparisonLine current={comparison.current.series} previous={comparison.previous.series} metric="revenue" formatValue={formatMoney} periodLabels={comparisonLabels(range).map(label => uiText(label)) as [string, string]}/></Chart>

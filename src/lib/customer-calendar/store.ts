@@ -1,3 +1,4 @@
+import { signupState } from "@/lib/auth/signup-state";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
@@ -72,6 +73,7 @@ export async function customerCredential(
   return data?.encrypted_refresh_token as string | undefined;
 }
 export async function verifiedCustomer(db: CustomerCalendarDB, user: string) {
+  if((await signupState(user)).required)throw new Error("forbidden");
   const { data, error } = await db
     .from("customers")
     .select("id,profile_id,is_registered,preferred_locale")

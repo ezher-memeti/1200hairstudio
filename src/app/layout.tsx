@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import ToastProvider from "@/components/notifications/ToastProvider";
 import AnalyticsConsent from "@/components/analytics/AnalyticsConsent";
 import { getSiteMode } from "@/lib/site-mode";
 import { getSiteUrl } from "@/lib/auth/url";
@@ -36,7 +37,7 @@ export default async function RootLayout({
       <body
         className={`${displayFont.variable} ${primaryFont.variable} bg-background text-foreground font-primary`}
       >
-        <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Zurich">{children}<AnalyticsConsent measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? ""} production={process.env.NODE_ENV === "production" && (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production")} origin={getSiteUrl()} siteMode={getSiteMode()} /></NextIntlClientProvider>
+        <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Zurich">{children}<ToastProvider /><AnalyticsConsent measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? ""} production={process.env.NODE_ENV === "production" && (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production")} origin={getSiteUrl()} siteMode={getSiteMode()} /></NextIntlClientProvider>
       </body>
     </html>
   );

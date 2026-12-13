@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { Link as LocaleLink } from "@/i18n/navigation";
 
 import { localizedPath } from "@/i18n/config";
@@ -73,6 +74,7 @@ export default function LoginForm({ pushId }: { pushId?: string }) {
     window.location.assign(localizedPath(profile?.role === "admin" ? (isPushId(pushId) ? `/admin/push/${pushId}` : "/admin") : "/account", locale));
   }
 
+  useActionToast(error && uiText(error), "error");
   return (
     <form
       onSubmit={handleSubmit}
@@ -116,11 +118,7 @@ export default function LoginForm({ pushId }: { pushId?: string }) {
         </label>
       </div>
 
-      {error ? (
-        <p className="font-primary text-sm text-error">
-          {uiText(error)}
-        </p>
-      ) : null}
+
 
       <div className="flex flex-col gap-4">
         <button

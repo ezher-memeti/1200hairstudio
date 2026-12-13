@@ -253,7 +253,7 @@ export async function getAdminCustomerOptions() {
   );
   let query = supabase
     .from("customers")
-    .select("id, profile_id, full_name, email, phone")
+    .select("id, profile_id, full_name, email, phone, is_registered")
     .order("full_name", { ascending: true });
 
   if (nonAdminFilter) {
@@ -268,10 +268,11 @@ export async function getAdminCustomerOptions() {
 
   return (data ?? [])
     .filter((customer) => !isAdminCustomerIdentity(customer, adminIdentities))
-    .map(({ id, full_name, email, phone }) => ({
+    .map(({ id, full_name, email, phone, is_registered }) => ({
+      is_registered,
       id,
       full_name,
       email,
-      phone,
+      phone: phone ?? "",
     })) as AdminCustomerOption[];
 }

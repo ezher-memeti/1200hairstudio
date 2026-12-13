@@ -1,5 +1,5 @@
 
-import { canonicalContactPhone } from "@/lib/phone";
+import { canonicalContactPhone, parseContactPhone } from "@/lib/phone";
 import { recordBookingSmsConsent } from "@/lib/sms/booking";
 import { safeLogDetails } from "@/lib/logging";
 import { publicBookingModeError } from "@/lib/site-mode-booking";
@@ -208,6 +208,7 @@ export async function createAppointment(
   );
 
   const phone = canonicalContactPhone(input.phone ?? "");
+  if(input.phone?.trim()&&!parseContactPhone(input.phone))return {error:"Enter a valid international phone number."};
   const email =
     input.email?.trim().toLowerCase() ?? "";
   const notes = input.note?.trim() || null;

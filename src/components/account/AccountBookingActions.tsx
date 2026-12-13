@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useUiText } from "@/i18n/use-ui-text";
 
 import { useTranslations } from "next-intl";
@@ -94,6 +95,7 @@ export default function AccountBookingActions({
     });
   }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
   return (
     <div className="mt-5 border-t border-border pt-4">
       {capabilities.canReschedule || capabilities.canCancel || recurringBookingId ? <div className="grid gap-2 sm:flex sm:flex-wrap">
@@ -118,7 +120,7 @@ export default function AccountBookingActions({
         <div className="mt-4 border border-border bg-background p-4 sm:p-5"><p className="font-display text-xl uppercase text-foreground">{ui("m88a0128cfcaf")}</p><p className="mt-2 font-primary text-sm leading-6 text-foreground-secondary">{ui("m1a03ef44986c")}</p><div className="mt-4 flex flex-col gap-2 sm:flex-row"><button type="button" disabled={isPending} onClick={removeOccurrence} className="min-h-11 border border-rose-500/50 px-4 font-primary text-[10px] uppercase tracking-[0.18em] text-rose-200 disabled:opacity-50">{uiText(isPending ? "Removing..." : "Remove This Appointment")}</button><button type="button" disabled={isPending} onClick={() => setMode("closed")} className="min-h-11 border border-border px-4 font-primary text-[10px] uppercase tracking-[0.18em] text-foreground-secondary">{ui("mdd288ae38776")}</button></div></div>
       ) : null}
 
-      {feedback ? <p className="mt-4 font-primary text-sm text-foreground-secondary" role="status">{uiText(feedback)}</p> : null}
+
     </div>
   );
 }

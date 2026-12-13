@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CalendarPlus, RefreshCw } from "lucide-react";
@@ -124,6 +125,7 @@ export default function AppointmentCalendarAction({
   }
   const button =
     "inline-flex min-h-11 max-w-full items-center justify-center gap-2 border border-accent px-4 py-3 text-left text-xs text-accent transition-colors hover:bg-accent hover:text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50";
+  useActionToast(error ? t("unavailable") : "", "error");
   if (!status)
     return (
       <div
@@ -185,11 +187,7 @@ export default function AppointmentCalendarAction({
           {t("downloaded")}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-xs leading-5 text-foreground-secondary">
-          {t("unavailable")}
-        </p>
-      )}
+
     </div>
   );
 }

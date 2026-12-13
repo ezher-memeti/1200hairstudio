@@ -1537,7 +1537,10 @@
     "mdb7bfc91720b": "Der Inhalt konnte nicht geladen werden. Nachfolgende Felder wurden nicht gespeichert.",
     "authFormUnavailable": "Deine Anfrage kann gerade nicht bearbeitet werden. Bitte versuche es erneut.",
     "reviewLinkValidation": "Verwende einen direkten Link zum Schreiben einer Google-Bewertung.",
-    "customerCalendarDeleteBusy": "Die Kalendersynchronisierung wird angehalten. Bitte versuche die Kontolöschung gleich erneut."
+    "customerCalendarDeleteBusy": "Die Kalendersynchronisierung wird angehalten. Bitte versuche die Kontolöschung gleich erneut.",
+    "phoneVerificationRequired": "Änderungen der Telefonnummer registrierter Konten müssen durch die Kundschaft bestätigt werden.",
+    "phoneInvalidFormat": "Gib eine gültige internationale Telefonnummer ein.",
+    "signupVerificationUnavailable": "Die Registrierungsbestätigung ist derzeit nicht verfügbar. Bitte versuche es erneut."
   },
   "communication": {
     "reserved": "{count, plural, one {# Termin reserviert} other {# Termine reserviert}}",
@@ -2734,7 +2737,8 @@
     "reportExpenseNote": "Die SMS-Nutzung wird einmal erfasst. Guthaben, Aufladungen und einzelne App-Nachrichtenpreise werden nicht zusätzlich als Aufwand gezählt.",
     "reportResultNote": "Das Betriebsergebnis berücksichtigt nur bekannte SMS-Kosten; andere Betriebskosten sind nicht erfasst.",
     "reportFxNote": "Die CHF-Umrechnung verwendet historische EZB-Referenzkurse am oder vor dem Nutzungsdatum. Volle Präzision und Kursherkunft bleiben im gespeicherten Datenstand und CSV-Nachweis erhalten.",
-    "reportBalanceNote": "Das angezeigte Guthaben gilt zum Abrufzeitpunkt, nicht als historischer Periodenkontostand."
+    "reportBalanceNote": "Das angezeigte Guthaben gilt zum Abrufzeitpunkt, nicht als historischer Periodenkontostand.",
+    "accountSmsScope": "Die kontoweiten SMS-Kosten umfassen auch Authentifizierungs-SMS. Die Zustellungszähler für Termine enthalten keine Authentifizierungsnachrichten."
   },
   "dropdown": {
     "placeholder": "Option auswählen",
@@ -2743,5 +2747,69 @@
     "loading": "Wird geladen…",
     "required": "Wähle eine Option, um fortzufahren.",
     "clear": "Auswahl löschen"
+  },
+  "toast": {
+    "success": "Erfolgreich",
+    "error": "Ein Fehler ist aufgetreten",
+    "warning": "Bitte beachten",
+    "info": "Information",
+    "close": "Mitteilung schliessen",
+    "region": "Mitteilungen"
+  },
+  "phoneVerification": {
+    "heading": "Telefonnummer bestätigen",
+    "description": "Bestätige deine Telefonnummer einmal nach der E-Mail-Bestätigung. Für spätere Anmeldungen oder Buchungen ist kein SMS-Code nötig.",
+    "statusVerified": "Telefonnummer bestätigt",
+    "statusUnverified": "Telefonnummer nicht bestätigt",
+    "statusUnknown": "Bestätigungsstatus nicht verfügbar",
+    "phone": "Telefonnummer",
+    "change": "Telefonnummer ändern",
+    "send": "Bestätigungscode senden",
+    "resend": "Neuen Code anfordern",
+    "verify": "Telefonnummer bestätigen",
+    "code": "Sechsstelliger Bestätigungscode",
+    "expires": "Der Code ist fünf Minuten gültig.",
+    "preserve": "Deine bisher bestätigte Nummer bleibt aktiv, bis die neue Nummer bestätigt ist.",
+    "countdown": "In {seconds}s erneut versuchen",
+    "loading": "Bitte warten…",
+    "sent": "Die SMS-Anfrage wurde angenommen. Gib den Code ein, sobald er ankommt.",
+    "verified": "Deine Telefonnummer wurde bestätigt.",
+    "errors": {
+      "invalid_phone": "Gib eine gültige internationale Telefonnummer ein.",
+      "invalid_code": "Dieser Code ist ungültig oder abgelaufen. Bitte fordere einen neuen Code an.",
+      "rate_limited": "Bitte warte, bevor du es erneut versuchst.",
+      "phone_exists": "Diese Telefonnummer kann diesem Konto nicht hinzugefügt werden.",
+      "destination": "Die Bestätigung ist nur für Schweizer Nummern und ausdrücklich freigegebene Testnummern verfügbar.",
+      "disabled": "Die Telefonbestätigung ist derzeit nicht aktiviert.",
+      "unavailable": "Die Telefonbestätigung konnte nicht abgeschlossen werden. Bitte versuche es erneut."
+    },
+    "sentTo": "Code an {phone} gesendet"
+  },
+  "signup": {
+    "progress": "Registrierungsfortschritt",
+    "details": "Kontodaten",
+    "email": "E-Mail bestätigen",
+    "phone": "Telefon bestätigen",
+    "emailDescription": "Gib den an {email} gesendeten Code ein.",
+    "code": "Sechsstelliger E-Mail-Code",
+    "verifyEmail": "E-Mail bestätigen",
+    "emailExpires": "Der Code läuft nach 10 Minuten ab. Teile ihn mit niemandem.",
+    "loading": "Bitte warten…",
+    "resend": "Neuen Code anfordern",
+    "countdown": "Erneut versuchen in {seconds}s",
+    "changeEmail": "E-Mail korrigieren / neu beginnen",
+    "correctEmail": "Beginne mit der richtigen Adresse neu. Das bisherige Konto wird nicht gelöscht. Falls du es bereits bestätigt hast, melde dich an, um fortzufahren.",
+    "alreadyCode": "Ich habe bereits einen E-Mail-Code",
+    "resent": "Die Anfrage für die Bestätigungs-E-Mail wurde angenommen.",
+    "resumePhone": "Du kannst dich später anmelden und die Bestätigung abschliessen. Codes werden nie automatisch erneut gesendet.",
+    "errors": {
+      "invalid_code": "Der Code ist ungültig oder abgelaufen. Fordere einen neuen an.",
+      "invalid_email": "Gib eine gültige E-Mail-Adresse ein.",
+      "invalid_phone": "Gib eine gültige, vollständige internationale Telefonnummer ein.",
+      "destination": "Die Bestätigung ist für Schweizer Nummern und freigegebene Testnummern verfügbar.",
+      "signup_paused": "Die Registrierung ist vorübergehend pausiert. Bitte versuche es später erneut.",
+      "rate_limited": "Bitte warte, bevor du es erneut versuchst.",
+      "unavailable": "Die Bestätigung ist derzeit nicht verfügbar. Bitte versuche es erneut."
+    }
   }
 }

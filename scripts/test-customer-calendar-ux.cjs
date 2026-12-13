@@ -4,6 +4,7 @@ const assert = require("node:assert/strict"),
   path = require("node:path"),
   ts = require("typescript");
 function loader(mocks = {}) {
+  mocks={"@/lib/auth/signup-state":{signupState:async()=>({required:false})},...mocks};
   const cache = {};
   return function load(file) {
     file = path.resolve(file);

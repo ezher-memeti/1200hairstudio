@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import CalendarIntegration from "@/components/admin/integrations/CalendarIntegration";
 import { isPastCalendarDate } from "@/lib/calendar/date-policy";
 import { useCalendarToday } from "@/components/admin/hooks/useCalendarToday";
@@ -418,6 +419,8 @@ export default function AdminAvailabilityCalendar({
     });
   }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
+  useActionToast(rangeFeedback && uiText(rangeFeedback), undefined, rangeFeedback);
   return (
     <section className="min-w-0 space-y-6 sm:space-y-8">
       <div className="space-y-4">
@@ -714,13 +717,7 @@ export default function AdminAvailabilityCalendar({
               </div>
             ) : null}
 
-            {feedback ? (
-              <div className="mt-4 border border-border bg-surface px-4 py-4">
-                <p className="font-primary text-sm leading-6 text-foreground-secondary">
-                  {uiText(feedback)}
-                </p>
-              </div>
-            ) : null}
+
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="font-primary text-xs uppercase tracking-[0.22em] text-foreground-muted">
@@ -810,13 +807,7 @@ export default function AdminAvailabilityCalendar({
               </p>
             </div>
 
-            {rangeFeedback ? (
-              <div className="mt-4 border border-border bg-surface px-4 py-4">
-                <p className="font-primary text-sm leading-6 text-foreground-secondary">
-                  {uiText(rangeFeedback)}
-                </p>
-              </div>
-            ) : null}
+
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="font-primary text-xs uppercase tracking-[0.22em] text-foreground-muted">

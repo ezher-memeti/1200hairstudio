@@ -85,7 +85,7 @@ async function test(name, fn) { await fn(); results.push(name); console.log(`PAS
         });
         assert.equal((await actions.updateAdminAppointment({ appointmentId: "appointment", serviceId: "service", dateKey: "2026-12-02", startTime: "10:00", sendNotification: true })).emailStatus, enabled ? "sent" : "skipped");
         assert.equal((await actions.removeAdminAppointment({ appointmentId: "appointment", sendNotification: true })).emailStatus, enabled ? "sent" : "skipped");
-        assert.equal((await actions.createAdminAppointment({ customerId: null, customerName: "Test", customerEmail: "test@example.invalid", customerPhone: "0", serviceId: "service", dateKey: "2026-12-02", startTime: "10:00", notes: "test", sendConfirmationEmail: true })).emailStatus, enabled ? "sent" : "skipped");
+        assert.equal((await actions.createAdminAppointment({ customerId: null, customerName: "Test", customerEmail: "test@example.invalid", customerPhone: "+41791234567", serviceId: "service", dateKey: "2026-12-02", startTime: "10:00", notes: "test", sendConfirmationEmail: true })).emailStatus, enabled ? "sent" : "skipped");
         assert.equal(sent.length, enabled ? 3 : 0);
         assert(db.writes.every((table) => table === "appointments"));
       });
@@ -159,7 +159,7 @@ async function test(name, fn) { await fn(); results.push(name); console.log(`PAS
         "@/lib/appointments/management": { createBookingCredentials: () => ({ bookingReference: "NEW", managementTokenHash: "HASH", managementToken: "synthetic" }), getBookingManagementUrl: () => "https://example.invalid" },
         "@/lib/customers/mutations": { resolveCustomerByEmail: async () => ({ id: "new-customer" }) },
       });
-      const created = await actions.createAdminAppointment({ customerId: null, customerName: "Test", customerEmail: "test@example.invalid", customerPhone: "0", serviceId: "service", dateKey: "2026-12-02", startTime: "10:00", notes: "test", sendConfirmationEmail: true });
+      const created = await actions.createAdminAppointment({ customerId: null, customerName: "Test", customerEmail: "test@example.invalid", customerPhone: "+41791234567", serviceId: "service", dateKey: "2026-12-02", startTime: "10:00", notes: "test", sendConfirmationEmail: true });
       assert.equal(created.error, null); assert.equal(created.emailStatus, "failed");
       assert.equal(db.tables.appointments.length, 2);
       const removed = await actions.removeAdminAppointment({ appointmentId: "appointment", sendNotification: true });

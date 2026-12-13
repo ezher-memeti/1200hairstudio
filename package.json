@@ -48,7 +48,13 @@
     "test:dropdowns-ui": "node scripts/test-dropdowns-browser.cjs",
     "test:phone": "node scripts/test-phone-presentation.cjs",
     "test:booking-horizon": "node scripts/test-booking-horizon.cjs",
-    "test:booking-horizon-ui": "node scripts/test-booking-horizon-browser.cjs"
+    "test:booking-horizon-ui": "node scripts/test-booking-horizon-browser.cjs",
+    "test:toasts": "node scripts/test-toasts.cjs",
+    "test:toasts-ui": "node scripts/test-toasts-browser.cjs",
+    "test:native-phone": "node scripts/test-native-phone.cjs && node scripts/test-native-phone-db.cjs && node scripts/test-native-phone-upgrade.cjs",
+    "test:native-phone-ui": "node scripts/test-native-phone-browser.cjs",
+    "test:signup": "node scripts/test-unified-signup.cjs && node scripts/test-unified-signup-access.cjs && node scripts/test-unified-signup-db.cjs",
+    "test:signup-ui": "node scripts/test-unified-signup-browser.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

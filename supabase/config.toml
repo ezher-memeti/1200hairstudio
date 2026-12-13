@@ -245,7 +245,7 @@ otp_expiry = 600
 # Local email content only. Hosted templates require separate Dashboard approval.
 # Signup confirmation and SMTP settings are unchanged. Local recovery redirects are listed above.
 [auth.email.template.confirmation]
-subject = '{{ if eq .Data.preferred_locale "en" }}Confirm your email | 1200 Hairstudio{{ else }}Bestätige deine E-Mail | 1200 Hairstudio{{ end }}'
+subject = '{{ if eq .Data.preferred_locale "en" }}Your verification code | 1200 Hairstudio{{ else }}Dein Bestätigungscode | 1200 Hairstudio{{ end }}'
 content_path = "./supabase/templates/auth/confirm-signup.html"
 
 [auth.email.template.recovery]
@@ -262,11 +262,12 @@ content_path = "./supabase/templates/auth/reset-password.html"
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # Template for sending OTP to users
-template = "Your code is {{ .Code }}"
+template = "1200 HAIRSTUDIO: {{ .Code }}. Code expires in 5 minutes. Code gilt 5 Minuten."
+# Native SMS length/expiry: set sms_otp_length=6 and sms_otp_exp=300 in hosted Auth configuration.
 # Controls the minimum amount of time that must pass before sending another sms otp.
-max_frequency = "5s"
+max_frequency = "60s"
 
 # Use pre-defined map of phone number to OTP for testing.
 # [auth.sms.test_otp]
@@ -312,8 +313,9 @@ verify_enabled = false
 enroll_enabled = false
 verify_enabled = false
 otp_length = 6
-template = "Your code is {{ .Code }}"
-max_frequency = "5s"
+template = "1200 HAIRSTUDIO: {{ .Code }}. Code expires in 5 minutes. Code gilt 5 Minuten."
+# Native SMS length/expiry: set sms_otp_length=6 and sms_otp_exp=300 in hosted Auth configuration.
+max_frequency = "60s"
 
 # Configure MFA via WebAuthn
 # [auth.mfa.web_authn]

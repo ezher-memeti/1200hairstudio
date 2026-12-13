@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import AdminSelect from "@/components/admin/AdminSelect";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -244,6 +245,39 @@ export default function CalendarIntegration({
           timeStyle: "short",
         }).format(new Date(value))
       : t("never");
+  const recover = Boolean(
+    integration &&
+    (integration.provision_state === "uncertain" ||
+      ["calendar_missing", "provisioning_unknown"].includes(
+        integration.last_error_code ?? "",
+      )),
+  );
+  const reconnect = Boolean(
+    integration &&
+    ((integration.status === "reconnect_required" &&
+      !recover &&
+      integration.last_error_code !== "ownership_conflict") ||
+      ["authorization", "wrong_account", "missing_refresh_token"].includes(
+        integration.last_error_code ?? "",
+      )),
+  );
+  const feedback =
+    message === "queued"
+      ? ux("queued")
+      : message === "connected"
+        ? ux("connected")
+        : message
+          ? message === "draining"
+            ? ux("draining")
+            : ["saved", "disconnected"].includes(message)
+              ? text(message)
+              : recover
+                ? ux("recoveryHelp")
+                : reconnect
+                  ? ux("reconnectHelp")
+                  : ux("requestFailed")
+          : "";
+  useActionToast(compact ? (message ? text(message) : "") : feedback, ["saved", "connected", "disconnected"].includes(message) ? "success" : ["queued", "draining"].includes(message) ? "info" : "error");
   if (compact)
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-3 border border-border px-3 py-2 text-xs text-foreground-muted">
@@ -287,26 +321,10 @@ export default function CalendarIntegration({
             {t("open")}
           </a>
         )}
-        {message && <span role="status">{text(message)}</span>}
+
       </div>
     );
   const linked = Boolean(integration && integration.status !== "disconnected");
-  const recover = Boolean(
-    integration &&
-    (integration.provision_state === "uncertain" ||
-      ["calendar_missing", "provisioning_unknown"].includes(
-        integration.last_error_code ?? "",
-      )),
-  );
-  const reconnect = Boolean(
-    integration &&
-    ((integration.status === "reconnect_required" &&
-      !recover &&
-      integration.last_error_code !== "ownership_conflict") ||
-      ["authorization", "wrong_account", "missing_refresh_token"].includes(
-        integration.last_error_code ?? "",
-      )),
-  );
   const ready = Boolean(
     integration &&
     integration.provision_state === "ready" &&
@@ -345,22 +363,7 @@ export default function CalendarIntegration({
               : ready
                 ? "connected"
                 : "unavailable";
-  const feedback =
-    message === "queued"
-      ? ux("queued")
-      : message === "connected"
-        ? ux("connected")
-        : message
-          ? message === "draining"
-            ? ux("draining")
-            : ["saved", "disconnected"].includes(message)
-              ? text(message)
-              : recover
-                ? ux("recoveryHelp")
-                : reconnect
-                  ? ux("reconnectHelp")
-                  : ux("requestFailed")
-          : "";
+
   return (
     <section
       className="min-w-0 space-y-5 border border-border bg-background-secondary p-4 sm:p-6"
@@ -519,14 +522,7 @@ export default function CalendarIntegration({
           {t("refresh")}
         </button>
       )}
-      {feedback && (
-        <p
-          role="status"
-          className="text-xs leading-5 text-foreground-secondary"
-        >
-          {feedback}
-        </p>
-      )}
+
       <details ref={advanced} className="border-t border-border pt-3">
         <summary className="min-h-11 cursor-pointer py-2 text-xs text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
           {ux("advanced")}
@@ -546,14 +542,7 @@ export default function CalendarIntegration({
               {t("configuration")}
             </p>
           )}
-          {message &&
-            !["connected", "queued", "saved", "disconnected"].includes(
-              message,
-            ) && (
-              <p className="text-xs leading-5 text-foreground-secondary">
-                {text(message)}
-              </p>
-            )}
+
           <p className="text-xs leading-5 text-foreground-muted">
             {t("connectionHelp")}
           </p>

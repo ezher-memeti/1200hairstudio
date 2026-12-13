@@ -1,4 +1,6 @@
 "use client";
+import { toast } from "@/lib/notifications/toast";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
 import SmsBookingConsent from "@/components/sms/SmsBookingConsent";
 import AppointmentCalendarAction,{calendarAccessFromManageUrl} from "@/components/account/AppointmentCalendarAction";
@@ -468,7 +470,7 @@ function DetailsStep({
             {ui("m4a34964956d6")}</p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
-              href="/login"
+              href="/login?returnTo=/book"
               className="inline-flex min-h-12 items-center justify-center border border-border px-4 py-3 font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:border-foreground-secondary hover:text-foreground sm:text-sm"
             >
               {ui("m1a1f3caae804")}</Link>
@@ -984,13 +986,14 @@ export default function BookingSectionClient({
       }
 
       bookingCompleted(result.bookingReference);
+      toast.success(ui("m82208a92e2e2"));
       setConfirmed(true);
       setBookingReference(result.bookingReference ?? null);
       setManageUrl(result.manageUrl ?? null);
       setSubmitFeedback("");
       router.refresh();
     });
-  }, [applyLoyaltyReward, loyaltyReward, router, selectedDate, selectedService, state]);
+  }, [applyLoyaltyReward, loyaltyReward, router, selectedDate, selectedService, state, ui]);
 
   const panelContent = useMemo(() => {
     const confirmation = confirmed && selectedService && selectedDate && state.time
@@ -1099,6 +1102,7 @@ export default function BookingSectionClient({
     );
   }, [ui, displayText, allowGuestBookings, applyLoyaltyReward, authRole, availabilityError, bookingReference, confirmed, content.barber_name, customerProfile?.email, customerProfile?.phone, dates, handleConfirmBooking, handleLoadAvailability, handleServiceSelected, hidePersistedConfirmation, initialFirstName, initialLastName, isLoadingAvailability, loyaltyReward, manageUrl, persistedConfirmation, selectedDate, selectedService, services, state, step, timeGroups]);
 
+  useActionToast(submitFeedback && displayText(submitFeedback), undefined, submitFeedback);
   return (
     <section ref={sectionRef} id="booking" className="bg-background">
       <div className="page-container py-10 sm:py-12 lg:py-14">
@@ -1149,22 +1153,7 @@ export default function BookingSectionClient({
                   </div>
                 )}
 
-                {!confirmed && submitFeedback ? (
-                  <div className="pb-6">
-                    <p className="font-primary text-sm leading-6 text-foreground-secondary">
-                      {displayText(submitFeedback)}
-                    </p>
-                    {authRole !== "customer" ? (
-                      <div className="pt-4">
-                        <Link
-                          href="/login"
-                          className="inline-flex min-h-11 items-center justify-center border border-border px-4 py-3 font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:border-foreground-secondary hover:text-foreground"
-                        >
-                          {ui("mcd1421060416")}</Link>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
+
 
                 {panelContent}
               </div>

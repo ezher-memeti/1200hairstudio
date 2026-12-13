@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import ExpenseSummary from "./twilio-finance/ExpenseSummary";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
@@ -64,6 +65,7 @@ export default function FinancialReportsPanel({ reports, defaultGrouping }: { re
   function saveReport() { startTransition(async () => { setFeedback(""); const result = await generateFinancialReport({ periodType, startDate, endDate, groupBy,...previewId?{previewId}:{} }); if (result.error || !result.report) { setFeedback(result.error ?? "Report generation failed."); return; } setFeedback(`${result.report.report_number} generated.`); router.refresh(); }); }
   function temporaryExportUrl(format: "pdf" | "csv") { const params = new URLSearchParams({ locale, format, periodType, startDate, endDate, groupBy }); if(previewId)params.set("previewId",previewId); return `/api/admin/financial-reports/temporary?${params.toString()}`; }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
   return <section className="space-y-5">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-admin-display text-3xl uppercase text-foreground">{ui("m39c53cc68d21")}</h2><p className="mt-2 text-sm text-foreground-muted">{ui("m4d1dc71406a6")}</p></div><button type="button" onClick={()=>setGeneratorOpen(true)} className="inline-flex min-h-11 items-center justify-center gap-2 bg-accent px-5 text-xs uppercase tracking-[.17em] text-background"><Plus size={15}/>{ui("m7ff2ef7dfeb8")}</button></div>
     {generatorOpen ? <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-background/85 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="financial-report-modal-title"><article className="max-h-[calc(100dvh-24px)] w-full max-w-[840px] overflow-y-auto overscroll-contain border border-border bg-surface [scrollbar-color:rgba(198,158,102,.35)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-accent/30">
@@ -78,7 +80,7 @@ export default function FinancialReportsPanel({ reports, defaultGrouping }: { re
           <DateTimePicker mode="date" label={ui("m3f66052a107e")} value={startDate} onChange={(value)=>{setStartDate(value);setPreview(null);}} required/>
           <DateTimePicker mode="date" label={ui("mae79ea1e9c63")} value={endDate} onChange={(value)=>{setEndDate(value);setPreview(null);}} required/>
         </div>
-        {feedback ? <p className="mt-4 text-sm text-foreground-secondary">{uiText(feedback)}</p> : null}
+
         {preview ? <><ReportPreview snapshot={preview}/><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="border border-border bg-background/30 p-4"><p className="text-xs uppercase tracking-[.16em] text-foreground">{ui("m88e129169a92")}</p><p className="mt-2 text-xs leading-5 text-foreground-muted">{ui("md01cdd62834c")}</p></div><div className="border border-accent/30 bg-accent/[.04] p-4"><p className="text-xs uppercase tracking-[.16em] text-accent">{ui("md513c19ac188")}</p><p className="mt-2 text-xs leading-5 text-foreground-muted">{ui("m1a32eee974b6")}</p></div></div></>: null}
       </div>
       <footer className="sticky bottom-0 z-20 flex flex-col-reverse gap-3 border-t border-border bg-surface px-4 py-4 sm:flex-row sm:justify-end sm:px-6">

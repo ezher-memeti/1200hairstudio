@@ -1,4 +1,6 @@
 "use client";
+import { toast } from "@/lib/notifications/toast";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useUiText } from "@/i18n/use-ui-text";
 
 import { useTranslations } from "next-intl";
@@ -53,6 +55,7 @@ export default function CheckoutDialog({ appointment, promotions, enabledPayment
     setFeedback("");
     const result = await completeCheckout({ appointmentId: appointment.appointmentId, discountMode, promotionId: promotionId || null, manualDiscountValue: Number(discountValue), discountReason, tipMode, tipValue: Number(tipValue), payments: payments.filter((item) => Number(item.amount) > 0).map((item) => ({ method: item.method, amount: Number(item.amount), cashReceived: item.method === "cash" ? Number(item.cashReceived || item.amount) : undefined })), sendReceipt: true });
     if (result.error) return setFeedback(result.error);
+    toast.success(ui("mc0ae8f6ea841"));
     router.refresh();
     onClose();
   });
@@ -66,6 +69,7 @@ export default function CheckoutDialog({ appointment, promotions, enabledPayment
   ];
   const paymentOptions = enabledPaymentMethods.map((method) => ({ value: method, label: paymentLabel(method) }));
 
+  useActionToast(feedback && uiText(feedback), "error");
   return (
     <div className="fixed inset-0 z-[130] flex items-start justify-center overflow-y-auto bg-background/80 p-3 backdrop-blur-sm sm:items-center">
       <section className="my-auto w-full max-w-3xl overflow-visible border border-border bg-surface">
@@ -88,7 +92,7 @@ export default function CheckoutDialog({ appointment, promotions, enabledPayment
             <button type="button" onClick={balanceLast} className="mt-3 min-h-10 text-xs uppercase tracking-[.14em] text-accent">{ui("me546a098124e")}</button>
           </section>
           <div className="grid grid-cols-3 gap-3 border-t border-border pt-4 text-sm"><div><span className="text-foreground-muted">{ui("m145caf292855")}</span><p>CHF {due.toFixed(2)}</p></div><div><span className="text-foreground-muted">{ui("mdc9d4584a554")}</span><p>CHF {paid.toFixed(2)}</p></div><div><span className="text-foreground-muted">{ui("m64fbd995d3b6")}</span><p className="text-accent">CHF {change.toFixed(2)}</p></div></div>
-          {feedback ? <p className="text-sm text-rose-300">{uiText(feedback)}</p> : null}
+
         </div>
         <footer className="sticky bottom-0 flex flex-col-reverse gap-3 border-t border-border bg-surface p-4 min-[430px]:flex-row min-[430px]:justify-end"><button type="button" onClick={onClose} className="min-h-11 border border-border px-5 text-xs uppercase">{ui("m77dfd2135f4d")}</button><button type="button" disabled={pending || Math.round(paid * 100) !== Math.round(due * 100)} onClick={submit} className="min-h-11 bg-accent px-5 text-xs uppercase text-background disabled:opacity-40">{uiText(pending ? "Completing…" : "Complete Sale")}</button></footer>
       </section>

@@ -6,7 +6,7 @@ export function parseContactPhone(value: unknown, country?: CountryCode) {
   const raw = value.trim().replace(/^00/, "+");
   if (!country && !raw.startsWith("+") && !/^0[1-9]/.test(raw)) return null;
   const phone = parsePhoneNumberFromString(raw, country ?? "CH");
-  return phone?.isValid() && phone.country ? { number: String(phone.number), country: phone.country } : null;
+  return phone?.isPossible() && phone.isValid() && phone.number.slice(1).length <= 15 && phone.country ? { number: String(phone.number), country: phone.country } : null;
 }
 
 /** Preserve historical ambiguous data; never guess a foreign national prefix. */

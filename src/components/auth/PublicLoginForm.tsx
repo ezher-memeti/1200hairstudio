@@ -1,10 +1,11 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { Link as LocaleLink } from "@/i18n/navigation";
 
-import { localizedPath } from "@/i18n/config";
+import { localizedPath, resolveLocale } from "@/i18n/config";
 import { useUiText } from "@/i18n/use-ui-text";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 
 import { restoreAccountLocale } from "@/i18n/preferences";
@@ -19,13 +20,17 @@ import { createClient } from "@/lib/supabase/client";
 
 type PublicLoginFormProps = {
   initialMessage?: string;
+  returnPath?: string;
 };
 
 export default function PublicLoginForm({
   initialMessage = "",
+  returnPath = "/account",
 }: PublicLoginFormProps) {
+  const activeLocale=resolveLocale(useLocale());
   const uiText = useUiText();
 
+  const signupText=useTranslations("signup");
   const ui = useTranslations("ui");
 
   const [email, setEmail] = useState("");
@@ -52,6 +57,7 @@ export default function PublicLoginForm({
       password,
     });
 
+    if (signInError?.code==="email_not_confirmed"){window.location.assign(localizedPath(`/register?verify=email${returnPath==="/book"?"&returnTo=/book":""}`,activeLocale));return;}
     if (signInError) {
       setError(
         isRateLimitError(signInError)
@@ -73,9 +79,18 @@ export default function PublicLoginForm({
       .maybeSingle();
 
     const locale = await restoreAccountLocale();
-    window.location.assign(localizedPath(profile?.role === "admin" ? "/admin" : "/account", locale));
+    if(profile?.role==="customer") {
+      try {
+        const response=await fetch("/api/auth/signup",{cache:"no-store"});const state=await response.json();
+        if(!response.ok||!state.success)throw new Error("unavailable");
+        if(state.step==="phone"||state.step==="email") {window.location.assign(localizedPath("/register",locale));return;}
+      }catch{setError(signupText("errors.unavailable"));setIsSubmitting(false);return;}
+    }
+    window.location.assign(localizedPath(profile?.role === "admin" ? "/admin" : returnPath==="/book"?"/book":"/account", locale));
   }
 
+  useActionToast(message && uiText(message), "info");
+  useActionToast(error && uiText(error), "error");
   return (
     <form
       onSubmit={handleSubmit}
@@ -116,14 +131,8 @@ export default function PublicLoginForm({
         </label>
       </div>
 
-      {message ? (
-        <p className="font-primary text-sm text-foreground-secondary">
-          {uiText(message)}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="font-primary text-sm text-error">{uiText(error)}</p>
-      ) : null}
+
+
 
       <div className="flex flex-col gap-4">
         <button
@@ -141,7 +150,7 @@ export default function PublicLoginForm({
           {ui("m4c29f7f03358")}</LocaleLink>
 
         <LocaleLink
-          href="/register"
+          href={returnPath==="/book"?"/register?returnTo=/book":"/register"}
           className="font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:text-foreground"
         >
           {ui("m1625840b19c5")}</LocaleLink>

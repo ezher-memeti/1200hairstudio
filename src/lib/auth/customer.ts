@@ -1,3 +1,4 @@
+import { signupState } from "@/lib/auth/signup-state";
 import { isLocale } from "@/i18n/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "@/i18n/server";
@@ -71,6 +72,8 @@ export async function requireCustomerUser() {
     return await redirect("/login");
   }
 
+  if ((await signupState(user.id)).required) return await redirect("/register");
+
   return {
     supabase,
     user,
@@ -122,12 +125,8 @@ export async function ensureCustomerRecord(
       ? user.user_metadata.full_name
       : "") ||
     "Customer";
-  const fallbackPhone =
-    phone?.trim() ||
-    (typeof user.user_metadata.phone === "string"
-      ? user.user_metadata.phone
-      : "") ||
-    "";
+  // Auth, never editable metadata or a profile form, owns the registered phone identity.
+  const fallbackPhone = user.phone_confirmed_at && user.phone ? `+${user.phone.replace(/^\+/, "")}` : "";
 
   if (!normalizeCustomerEmail(user.email ?? "")) {
     throw new Error("Unable to create customer account.");
@@ -171,8 +170,8 @@ export async function ensureCustomerRecord(
     const refreshed = await supabase.rpc("get_my_customer");
     const refreshedCustomer = Array.isArray(refreshed.data) ? refreshed.data[0] : refreshed.data;
     if (refreshed.error || !refreshedCustomer) throw new Error("Unable to load customer account.");
-    return refreshedCustomer as CustomerRecord;
+    return { ...refreshedCustomer, phone: refreshedCustomer.phone ?? "" } as CustomerRecord;
   }
 
-  return customer as CustomerRecord;
+  return { ...customer, phone: customer.phone ?? "" } as CustomerRecord;
 }

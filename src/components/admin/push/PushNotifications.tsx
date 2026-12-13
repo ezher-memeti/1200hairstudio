@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { DEFAULT_PUSH_PREFERENCES, type PushPreferences } from "@/lib/push/preferences";
@@ -69,6 +70,7 @@ export default function PushNotifications({ preferences = DEFAULT_PUSH_PREFERENC
     try { const result = await pushRequest("test", "POST", { id });setNotice(result.accepted ? "test_accepted" : result.uncertain ? "test_uncertain" : result.retrying || !result.processed ? "test_queued" : "test_failed"); }
     catch (error) { setNotice(explain(error)); } finally { setBusy(false); }
   }
+  useActionToast(notice ? t(notice as "enabled") : "", ["enabled", "disabled"].includes(notice) ? "success" : ["test_accepted", "test_queued", "test_uncertain"].includes(notice) ? "info" : "error");
   return <section className="mt-8 border border-border bg-background/40 p-4 sm:p-5" aria-labelledby="push-heading">
     <h3 id="push-heading" className="font-admin-display text-xl text-foreground">{t("heading")}</h3>
     <p className="mt-2 text-sm leading-6 text-foreground-secondary">{t("description")}</p>
@@ -81,6 +83,6 @@ export default function PushNotifications({ preferences = DEFAULT_PUSH_PREFERENC
     {!configured && !["checking", "unsupported", "homeScreen"].includes(permission) ? <p className="mt-3 text-xs text-foreground-muted">{t("not_configured")}</p> : null}
     <div className="mt-5 divide-y divide-border">{(["newCustomers", "newAppointments", "completed", "adminBookings"] as const).map(key => <label key={key} className="flex min-h-14 items-center justify-between gap-4 py-3 text-sm text-foreground"><span>{t(key)}</span><input type="checkbox" role="switch" className="size-5 shrink-0 accent-[#b99a76]" checked={preferences[key]} onChange={event => onChange({ ...preferences, [key]: event.target.checked })} /></label>)}</div>
     <p className="mt-3 text-xs text-foreground-muted">{t("save_preferences")}</p>
-    <p className="mt-3 text-sm leading-6 text-foreground-secondary" aria-live="polite">{notice ? t(notice as "enabled") : ""}</p>
+
   </section>;
 }

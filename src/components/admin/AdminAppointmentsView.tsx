@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
 import AdminAppointmentSmsControls from "@/components/sms/AdminAppointmentSmsControls";
 import CalendarIntegration from "@/components/admin/integrations/CalendarIntegration";
@@ -893,6 +894,11 @@ export default function AdminAppointmentsView({
     });
   }
 
+  useActionToast(createFeedback && uiText(createFeedback), undefined, createFeedback);
+  useActionToast(receiptFeedback && uiText(receiptFeedback), undefined, receiptFeedback);
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
+  useActionToast(editFeedback && uiText(editFeedback), "error");
+  useActionToast(removeFeedback && uiText(removeFeedback), "error");
   return (
     <section className="space-y-8">
       <div className="space-y-4">
@@ -938,11 +944,7 @@ export default function AdminAppointmentsView({
 
       <CalendarIntegration compact />
 
-      {createFeedback && !isCreateOpen ? (
-        <div className="border border-border bg-surface px-5 py-4">
-          <p className="font-admin-primary text-sm text-foreground-secondary">{uiText(createFeedback)}</p>
-        </div>
-      ) : null}
+
 
       <div className="flex flex-col gap-4 border border-border bg-surface px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="space-y-1">
@@ -1432,7 +1434,7 @@ export default function AdminAppointmentsView({
               {selectedReceipt ? <div className="mt-4 flex flex-wrap gap-2"><a href={`/api/admin/receipts/${selectedReceipt.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 border border-border px-4 font-admin-primary text-[10px] uppercase tracking-[0.14em] text-foreground-secondary hover:text-accent"><Eye size={14}/>{ui("m94c8c4b5ab07")}</a><a href={`/api/admin/receipts/${selectedReceipt.id}?format=pdf`} className="inline-flex min-h-11 items-center justify-center gap-2 border border-border px-4 font-admin-primary text-[10px] uppercase tracking-[0.14em] text-foreground-secondary hover:text-accent"><Download size={14}/>{ui("m98e5ef062b2a")}</a><button type="button" disabled={isReceiptPending || !selectedDetail.customer_email?.trim()} onClick={emailReceipt} className="inline-flex min-h-11 items-center justify-center gap-2 border border-accent/50 px-4 font-admin-primary text-[10px] uppercase tracking-[0.14em] text-accent disabled:cursor-not-allowed disabled:opacity-35"><Mail size={14}/>{uiText(isReceiptPending ? "Sending..." : selectedReceipt.emailed_at ? "Resend" : "Send to Customer")}</button></div> : selectedFinanceAppointment && selectedFinanceAppointment.netPaid >= selectedFinanceAppointment.amountDue ? <button type="button" disabled={isReceiptPending} onClick={generateReceipt} className="mt-4 inline-flex min-h-11 items-center justify-center bg-accent px-4 font-admin-primary text-xs uppercase tracking-[0.16em] text-background disabled:opacity-40">{uiText(isReceiptPending ? "Generating..." : "Generate Receipt")}</button> : <p className="mt-3 font-admin-primary text-xs text-foreground-muted">{ui("m83f52c500d68")}</p>}
               {selectedReceipt && !selectedDetail.customer_email?.trim() ? <p className="mt-3 font-admin-primary text-xs text-foreground-muted">{ui("m58f0278644a9")}</p> : null}
               {selectedReceipt?.payment_method === null && selectedReceipt.total === 0 ? <p className="mt-3 font-admin-primary text-xs uppercase tracking-[0.14em] text-accent">{ui("m36e7fd70214c")}</p> : null}
-              {receiptFeedback ? <p className="mt-3 font-admin-primary text-sm text-foreground-secondary">{uiText(receiptFeedback)}</p> : null}
+
             </div>
 
             <div className="mt-6"><CalendarIntegration compact appointmentId={selectedDetail.id} /></div>
@@ -1488,11 +1490,7 @@ export default function AdminAppointmentsView({
             </div>
 
             </>}
-            {feedback ? (
-              <p className="mt-4 font-admin-primary text-sm text-foreground-secondary">
-                {uiText(feedback)}
-              </p>
-            ) : null}
+
           </div>
         </div>
       ) : null}
@@ -1578,13 +1576,7 @@ export default function AdminAppointmentsView({
                   </div>
                 ) : null}
 
-                {editFeedback ? (
-                  <div className="border border-border bg-background/35 px-4 py-3">
-                    <p className="font-admin-primary text-sm text-foreground-secondary">
-                      {uiText(editFeedback)}
-                    </p>
-                  </div>
-                ) : null}
+
               </div>
             </div>
 
@@ -1653,13 +1645,7 @@ export default function AdminAppointmentsView({
                 {ui("md6aabf15e825")}</span>
             </label> : null}
 
-            {removeFeedback ? (
-              <div className="mt-4 border border-border bg-background/35 px-4 py-3">
-                <p className="font-admin-primary text-sm text-foreground-secondary">
-                  {uiText(removeFeedback)}
-                </p>
-              </div>
-            ) : null}
+
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
               <button
@@ -1774,7 +1760,7 @@ export default function AdminAppointmentsView({
                   <div className="space-y-2">
                     <span className="font-admin-primary text-[11px] uppercase tracking-[0.2em] text-foreground-muted">
                       {ui("m268cb76567b5")}</span>
-                    <InternationalPhoneInput variant="admin" key={createForm.customerId ?? "guest"} value={createForm.customerPhone} onChange={value => setCreateForm(current => ({...current,customerPhone:value}))} />
+                    <InternationalPhoneInput disabled={!!customers.find(c=>c.id===createForm.customerId)?.is_registered} variant="admin" key={createForm.customerId ?? "guest"} value={createForm.customerPhone} onChange={value => setCreateForm(current => ({...current,customerPhone:value}))} />
                   </div>
                 </div>
               </div>
@@ -1834,14 +1820,10 @@ export default function AdminAppointmentsView({
                     {ui("m0f23e14aab75")}</span>
                 </label>
 
-                {createForm.customerId && createForm.customerPhone !== customers.find(c=>c.id===createForm.customerId)?.phone && <label className="flex items-start gap-3 text-xs text-foreground-secondary"><input type="checkbox" checked={createForm.saveCustomerPhone} onChange={e=>setCreateForm(current=>({...current,saveCustomerPhone:e.target.checked}))} className="mt-1 h-4 w-4 accent-[var(--accent)]"/>{smsText("savePhone")}</label>}
+                {createForm.customerId && !customers.find(c=>c.id===createForm.customerId)?.is_registered && createForm.customerPhone !== customers.find(c=>c.id===createForm.customerId)?.phone && <label className="flex items-start gap-3 text-xs text-foreground-secondary"><input type="checkbox" checked={createForm.saveCustomerPhone} onChange={e=>setCreateForm(current=>({...current,saveCustomerPhone:e.target.checked}))} className="mt-1 h-4 w-4 accent-[var(--accent)]"/>{smsText("savePhone")}</label>}
                 <AdminAppointmentSmsControls customerId={createForm.customerId} phone={createForm.customerPhone} phoneCorrectionRequired={!!createForm.customerId && !createForm.saveCustomerPhone && createForm.customerPhone !== customers.find(c=>c.id===createForm.customerId)?.phone} onChange={updateSmsChoice}/>
 
-                {createFeedback ? (
-                  <div className="border border-border bg-background/35 px-4 py-3">
-                    <p className="font-admin-primary text-sm text-foreground-secondary">{uiText(createFeedback)}</p>
-                  </div>
-                ) : null}
+
               </div>
             </div>
 

@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CalendarCheck, Check, CheckCheck, Circle, Loader2, UserPlus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -91,13 +92,14 @@ export default function NotificationCenter() {
     } catch { setItems(previous);setUnread(previousCount);setFailed(true); }
     finally { mutation.current = false;setBusy(false);if (countPending.current) await countPending.current;await refreshCount(); }
   }
+  useActionToast(missing ? t("missing") : "", "warning");
   const groups = ["today", "yesterday", "earlier"] as const;
   return <>
     <button ref={bell} type="button" onClick={() => setOpen(true)} aria-label={t("bell", { count: unread })} aria-haspopup="dialog" aria-expanded={open} className="relative inline-flex size-11 shrink-0 items-center justify-center border border-border text-foreground-secondary transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
       <Bell size={19} strokeWidth={1.4} aria-hidden="true" />
       {unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[9px] font-semibold text-background">{unread > 9 ? "9+" : unread}</span>}
     </button>
-    {missing && <div role="status" className="fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-[150] mx-auto flex max-w-md items-center justify-between gap-3 border border-border bg-background-secondary p-4 text-sm text-foreground"><span>{t("missing")}</span><button type="button" className={control} onClick={() => setMissing(false)} aria-label={t("close")}><X size={18} /></button></div>}
+
     <dialog ref={dialog} aria-labelledby="notification-heading" className={styles.panel} onCancel={() => setOpen(false)} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect();if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setOpen(false); } }}>
       <div className="flex max-h-[min(44rem,calc(100dvh-3rem))] flex-col pb-[env(safe-area-inset-bottom)]">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">

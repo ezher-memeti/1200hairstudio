@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -119,6 +120,7 @@ export default function CustomerCalendarSection() {
       setNotice("copy");
     }
   }
+  useActionToast(notice ? (notice === "copy" ? t("copyUnavailable") : message(notice)) : "", notice === "copy" ? "warning" : ["connected", "saved", "disconnected"].includes(notice) ? "success" : "error");
   if (!data)
     return (
       <section
@@ -366,14 +368,7 @@ export default function CustomerCalendarSection() {
         <RefreshCw size={14} aria-hidden="true" />
         {t("refresh")}
       </button>
-      {notice && (
-        <p
-          role="status"
-          className="text-xs leading-5 text-foreground-secondary"
-        >
-          {notice === "copy" ? t("copyUnavailable") : message(notice)}
-        </p>
-      )}
+
       <dialog
         ref={dialog}
         onCancel={() => setConfirm(null)}

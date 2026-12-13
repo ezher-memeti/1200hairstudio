@@ -63,6 +63,7 @@ export type AdminAppointmentSummary = AppointmentRecord & {
 export type AdminAppointmentDetail = AdminAppointmentSummary;
 
 export type AdminCustomerOption = {
+  is_registered?: boolean;
   id: string;
   full_name: string;
   email: string;

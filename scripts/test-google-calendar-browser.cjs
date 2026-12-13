@@ -15,7 +15,7 @@ const root = process.cwd(),
   try {
     await build({
       stdin: {
-        contents: `import React from'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Calendar from'${root}/src/components/admin/integrations/CalendarIntegration';import Customer from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import Nav,{AdminSettingsHeader}from'${root}/src/components/admin/AdminSettingsNavigation';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('compact')?<Calendar compact appointmentId="22222222-2222-4222-8222-222222222222"/>:<><AdminSettingsHeader/><div className="mt-7 grid min-w-0 gap-7 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10"><Nav active="integrations"/><div className="min-w-0"><Calendar/><Customer/></div></div></>}</NextIntlClientProvider></React.StrictMode>);`,
+        contents: `import ToastProvider from '${root}/src/components/notifications/ToastProvider';import React from'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Calendar from'${root}/src/components/admin/integrations/CalendarIntegration';import Customer from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import Nav,{AdminSettingsHeader}from'${root}/src/components/admin/AdminSettingsNavigation';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('compact')?<Calendar compact appointmentId="22222222-2222-4222-8222-222222222222"/>:<><AdminSettingsHeader/><div className="mt-7 grid min-w-0 gap-7 lg:grid-cols-[220px_minmax(0,1fr)] xl:gap-10"><Nav active="integrations"/><div className="min-w-0"><Calendar/><Customer/></div></div></>}<ToastProvider/></NextIntlClientProvider></React.StrictMode>);`,
         resolveDir: root,
         loader: "tsx",
       },
@@ -62,7 +62,7 @@ const root = process.cwd(),
       }
       if (req.url === "/style.css") {
         res.setHeader("Content-Type", "text/css");
-        return res.end(css);
+        return res.end(css+fs.readFileSync(path.join(temp,'bundle.css'),'utf8'));
       }
       res.end(
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main id="root" class="page-container min-w-0 py-6"></main><script src="/bundle.js"></script>',
@@ -448,8 +448,7 @@ const root = process.cwd(),
           await advanced
             .getByRole("button", { name: m.sync, exact: true })
             .click();
-          await studio
-            .getByRole("status")
+          await page.locator("li[data-tone]")
             .filter({ hasText: u.queued })
             .waitFor();
           await studio
@@ -533,16 +532,14 @@ const root = process.cwd(),
           );
         }
         if (scenario === "apiFailure")
-          await studio
-            .getByRole("status")
+          await studio.getByRole("status")
             .filter({ hasText: u.unavailable })
             .waitFor();
         if (scenario === "requestFailure") {
           await studio
             .getByRole("switch", { name: u.automatic, exact: true })
             .click();
-          await studio
-            .getByRole("status")
+          await page.locator("li[data-tone]")
             .filter({ hasText: u.requestFailed })
             .waitFor();
           await page.waitForFunction(
@@ -586,8 +583,8 @@ const root = process.cwd(),
           await customer
             .getByRole("button", { name: c.admin.save, exact: true })
             .click();
-          await customer
-            .getByRole("status")
+          await page
+            .locator("li[data-tone]")
             .getByText(c.admin.saved, { exact: true })
             .waitFor();
           assert.deepEqual(

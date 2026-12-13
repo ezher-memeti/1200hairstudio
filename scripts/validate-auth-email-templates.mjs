@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const templates = [
-  { type: "confirmation", file: "confirm-signup.html", subject: "Confirm your email | 1200 Hairstudio", variables: ["ConfirmationURL", "SiteURL"], redirect: "/" },
+  { type: "confirmation", file: "confirm-signup.html", subject: "Your verification code | 1200 Hairstudio", variables: ["Token", "SiteURL"], redirect: "/" },
   { type: "recovery", file: "reset-password.html", subject: "Your recovery code | 1200 Hairstudio", variables: ["Token", "SiteURL"], redirect: "/reset-password" },
 ];
 const args = process.argv.slice(2);
@@ -35,10 +35,10 @@ for (const template of templates) {
     assert(html.includes("10 minutes")&&html.includes("Never share this code"),"OTP security notice required");
     assert.equal((html.match(/<a\b/g)??[]).length,1,"Only business footer link remains");
   } else {
-    assert.equal((html.match(/href="{{ \.ConfirmationURL }}"/g)??[]).length,1,"Signup CTA remains intact");
-    assert.equal((html.match(/{{ \.ConfirmationURL }}/g)??[]).length,1);
-    assert(html.includes("This private link expires and can be used only once."));
-    assert.equal((html.match(/<a\b/g)??[]).length,2);
+    assert.equal((html.match(/{{ \.Token }}/g)??[]).length,1,"Signup needs exactly one native OTP");
+    assert(!/ConfirmationURL|TokenHash|RedirectTo/i.test(html),"Signup is code-only");
+    assert(html.includes("10 minutes")&&html.includes("Never share"));
+    assert.equal((html.match(/<a\b/g)??[]).length,1,"Only business footer link remains");
   }
   assert(!/Button not working|Copy the (?:secure|verification) link|word-break:break-all/i.test(html),"No fallback URLs");
   assert(/^<!doctype html>/i.test(html), `${template.file}: missing doctype`);

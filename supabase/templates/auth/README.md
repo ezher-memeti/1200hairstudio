@@ -4,10 +4,10 @@ Only two self-contained Dashboard HTML templates are supported:
 
 | Template | Native flow | Required variables |
 | --- | --- | --- |
-| `confirm-signup.html` | Existing signup confirmation and its existing callback/PKCE behavior | `{{ .ConfirmationURL }}`, `{{ .SiteURL }}` |
+| `confirm-signup.html` | Native six-digit signup OTP, verified server-side with `verifyOtp({email,token,type:'signup'})` | `{{ .Token }}`, `{{ .SiteURL }}` |
 | `reset-password.html` | Native six-digit recovery OTP, verified server-side with `verifyOtp({email,token,type:'recovery'})` | `{{ .Token }}`, `{{ .SiteURL }}` |
 
-The signup HTML is unchanged. Recovery no longer includes a link, CTA, fallback URL or same-browser instruction. Both bodies retain the existing charcoal/gold branding and account-metadata bilingual strategy (`.Data.preferred_locale`). Gmail API transactional/marketing email code and SMTP settings are unrelated and unchanged.
+Signup now uses a code-only confirmation body; follow [unified-signup.md](../../../docs/unified-signup.md) for its coordinated deployment, pause and activation. Recovery behavior and HTML are unchanged by that work. Neither body includes a private verification link, CTA, fallback URL or same-browser instruction. Both bodies retain the existing charcoal/gold branding and account-metadata bilingual strategy (`.Data.preferred_locale`). Gmail API transactional/marketing email code and SMTP settings are unrelated and unchanged.
 
 The exact Recovery subject is:
 

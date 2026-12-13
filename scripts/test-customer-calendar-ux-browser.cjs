@@ -13,9 +13,9 @@ const root = process.cwd(),
 (async () => {
   let browser, server;
   try {
-    await build({
+    await build({define:{"process.env":"{}"},
       stdin: {
-        contents: `import React from'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Overview from'${root}/src/components/account/CustomerCalendarOverview';import Action from'${root}/src/components/account/AppointmentCalendarAction';import Settings from'${root}/src/components/account/CustomerCalendarSection';import Dashboard from'${root}/src/components/account/CustomerAccountView';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en',guest=p.get('scenario')==='guest';const appointment={id:'33333333-3333-4333-8333-333333333321',start_at:'2099-07-01T09:00:00Z',end_at:'2099-07-01T10:00:00Z',status:'confirmed',service_name:locale==='en'?'Haircut':'Haarschnitt',time_label:'11:00–12:00',final_price:50};const dashboardProps={customer:{id:'33333333-3333-4333-8333-333333333311',full_name:'Test Customer',email:'synthetic@example.invalid',phone:'',marketing_email_consent:false},pastAppointments:[],upcomingAppointments:[appointment],bookingDates:[],bookingCapabilities:{},receipts:[],loyalty:{},services:[],recurringBookings:[]};createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('dashboard')?<Dashboard {...dashboardProps}/>:<>{!guest&&<Overview onManage={()=>document.getElementById('customer-calendar').scrollIntoView()}/>}<div className="my-6 min-w-0"><Action access={guest?{managementToken:'g'.repeat(43)}:{appointmentId:'33333333-3333-4333-8333-333333333321'}} explain/></div>{!guest&&<Settings/>}</>}</NextIntlClientProvider></React.StrictMode>);`,
+        contents: `import ToastProvider from '${root}/src/components/notifications/ToastProvider';import React from'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Overview from'${root}/src/components/account/CustomerCalendarOverview';import Action from'${root}/src/components/account/AppointmentCalendarAction';import Settings from'${root}/src/components/account/CustomerCalendarSection';import Dashboard from'${root}/src/components/account/CustomerAccountView';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en',guest=p.get('scenario')==='guest';const appointment={id:'33333333-3333-4333-8333-333333333321',start_at:'2099-07-01T09:00:00Z',end_at:'2099-07-01T10:00:00Z',status:'confirmed',service_name:locale==='en'?'Haircut':'Haarschnitt',time_label:'11:00–12:00',final_price:50};const dashboardProps={customer:{id:'33333333-3333-4333-8333-333333333311',full_name:'Test Customer',email:'synthetic@example.invalid',phone:'',marketing_email_consent:false},pastAppointments:[],upcomingAppointments:[appointment],bookingDates:[],bookingCapabilities:{},receipts:[],loyalty:{},services:[],recurringBookings:[]};createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('dashboard')?<Dashboard {...dashboardProps}/>:<>{!guest&&<Overview onManage={()=>document.getElementById('customer-calendar').scrollIntoView()}/>}<div className="my-6 min-w-0"><Action access={guest?{managementToken:'g'.repeat(43)}:{appointmentId:'33333333-3333-4333-8333-333333333321'}} explain/></div>{!guest&&<Settings/>}</>}<ToastProvider/></NextIntlClientProvider></React.StrictMode>);`,
         resolveDir: root,
         loader: "tsx",
       },
@@ -69,7 +69,7 @@ const root = process.cwd(),
       }
       if (req.url === "/style.css") {
         res.setHeader("Content-Type", "text/css");
-        return res.end(css);
+        return res.end(css+fs.readFileSync(path.join(temp,'bundle.css'),'utf8'));
       }
       res.end(
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main class="mx-auto max-w-4xl p-4 sm:p-8" id="root"></main><script src="/bundle.js"></script>',
@@ -88,7 +88,7 @@ const root = process.cwd(),
       }),
       errors = [],
       downloads = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {errors.push(e.message);console.error("Synthetic fixture runtime:",e.message);});
     page.on("console", (e) => {
       if (e.type() === "error") errors.push(e.text());
     });

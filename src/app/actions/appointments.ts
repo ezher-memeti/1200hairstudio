@@ -415,7 +415,7 @@ export async function createAdminAppointment(input: {
     const { data: selectedCustomer, error: customerLookupError } = selectedCustomerId
       ? await supabase
           .from("customers")
-          .select("id, full_name, email, phone")
+          .select("id, full_name, email, phone, is_registered")
           .eq("id", selectedCustomerId)
           .maybeSingle()
       : { data: null, error: null };
@@ -434,7 +434,8 @@ export async function createAdminAppointment(input: {
       input.customerEmail
     ).trim().toLowerCase();
     const customerPhone = canonicalContactPhone(selectedCustomer && !input.saveCustomerPhone ? selectedCustomer.phone ?? "" : input.customerPhone);
-    if (input.saveCustomerPhone && !parseContactPhone(customerPhone)) return {error:"Enter a valid international phone number.",emailError:null};
+    if (selectedCustomer?.is_registered && input.saveCustomerPhone && customerPhone !== canonicalContactPhone(selectedCustomer.phone ?? "")) return {error:"Phone changes for registered accounts require customer verification.",emailError:null};
+    if ((input.saveCustomerPhone || !selectedCustomer) && customerPhone && !parseContactPhone(customerPhone)) return {error:"Enter a valid international phone number.",emailError:null};
     const notes = input.notes.trim() || null;
 
     if (!input.serviceId || !input.dateKey || !input.startTime) {

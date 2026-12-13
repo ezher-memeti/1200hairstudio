@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { ContentLanguageSwitcher, useAdminContentLocale } from "./content/AdminContentLocale";
 import { draftText, draftChange, type ContentDraft } from "@/i18n/content-editing";
 import { useUiText } from "@/i18n/use-ui-text";
@@ -591,6 +592,7 @@ export default function SiteSettingsServicesManager({
     );
   }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
   return (
     <section className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -625,13 +627,7 @@ export default function SiteSettingsServicesManager({
         </div>
       ) : null}
 
-      {feedback ? (
-        <div className="border border-border bg-surface px-5 py-4">
-          <p className="font-primary text-sm text-foreground-secondary">
-            {uiText(feedback)}
-          </p>
-        </div>
-      ) : null}
+
 
       {formState && !formState.id ? (
         <div className="space-y-6 border border-border bg-surface px-5 py-6 sm:px-6">

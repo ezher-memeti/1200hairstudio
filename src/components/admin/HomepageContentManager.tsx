@@ -1,4 +1,5 @@
 "use client";
+import { useActionToastMap } from "@/components/notifications/ActionFeedback";
 import { ContentLanguageSwitcher, useAdminContentLocale } from "./content/AdminContentLocale";
 import { useUiText } from "@/i18n/use-ui-text";
 
@@ -59,6 +60,7 @@ export default function HomepageContentManager({ configured, fields }: Props) {
     });
   }
 
+  useActionToastMap(feedback, uiText);
   return (
     <section className="min-w-0">
       <div>
@@ -76,7 +78,6 @@ export default function HomepageContentManager({ configured, fields }: Props) {
       <div className="mt-7 space-y-4">
         {sections.map(([section, sectionFields]) => {
           const isOpen = openSections.has(section);
-          const sectionFeedback = feedback[section];
           return (
             <article key={section} className="border border-border bg-surface">
               <button type="button" onClick={() => toggleSection(section)} aria-expanded={isOpen} className="flex min-h-16 w-full items-center justify-between gap-4 px-5 text-left sm:px-6">
@@ -105,7 +106,7 @@ export default function HomepageContentManager({ configured, fields }: Props) {
                     })}
                   </div>
 
-                  {sectionFeedback ? <p className={`mt-5 text-sm ${sectionFeedback.kind === "success" ? "text-emerald-300" : "text-red-300"}`}>{uiText(sectionFeedback.text)}</p> : null}
+
 
                   <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <button type="button" title={copy("reset")} disabled={isPending} onClick={() => { if (contentLocale === "de") setGermanValues(current => ({ ...current, ...Object.fromEntries(sectionFields.filter(field => field.localized).map(field => [field.contentKey, field.valueDe])) })); else setValues(current => ({ ...current, ...Object.fromEntries(sectionFields.filter(field => field.localized).map(field => [field.contentKey, homepageContentDefaults[field.contentKey]])) })); }} className="inline-flex min-h-11 items-center justify-center gap-2 border border-border px-4 text-[10px] uppercase tracking-[.16em] text-foreground-secondary transition-colors hover:border-foreground-muted hover:text-foreground disabled:opacity-50"><RotateCcw size={14} /> {" "}{contentLocale === "de" ? uiText("Discard changes") : ui("meef3a3483964")}</button>

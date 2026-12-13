@@ -1,4 +1,6 @@
 "use client";
+import { toast } from "@/lib/notifications/toast";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 
 import { useFinanceFormatters } from "./use-finance-formatters";
 import { useLocale as useInterfaceLocale } from "next-intl";
@@ -227,11 +229,13 @@ function RegisterDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null
           ? await closeRegister({ sessionId: dialog.session.session.id, actualCash: numericAmount.toFixed(2), note })
           : await recordRegisterMovement({ sessionId: dialog.session.session.id, type: dialog.type, amount, note });
       if (result.error) { setFeedback(result.error); return; }
+      toast.success(ui("mc0ae8f6ea841"));
       router.refresh();
       onClose();
     });
   }
 
+  useActionToast(feedback && uiText(feedback), "error");
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-background/80 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true">
       <div className="max-h-[calc(100dvh-24px)] w-full max-w-2xl overflow-y-auto border border-border bg-surface shadow-2xl">
@@ -248,7 +252,7 @@ function RegisterDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null
               {dialog.type !== "close" || countMode === "manual" ? <label className="block"><span className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{uiText(dialog.type === "open" ? "Opening cash" : dialog.type === "close" ? "Actual cash counted" : "Amount")} (CHF)</span><input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" className="mt-2 min-h-12 w-full border border-border bg-background px-4 text-foreground outline-none focus:border-accent" /></label> : <div className="space-y-5 border border-border bg-background/30 p-4"><p className="text-[10px] uppercase tracking-[0.2em] text-accent">{ui("m6a8f0c825085")}</p>{(["Notes","Coins"] as const).map((group) => <section key={group}><h3 className="text-xs uppercase tracking-[0.16em] text-foreground-muted">{group === "Notes" ? uiText("Banknotes") : uiText("Coins")}</h3><div className="mt-2 divide-y divide-border/60">{DENOMINATIONS.filter((item) => item.group === group).map((item) => { const quantity = quantities[item.cents] ?? 0; return <div key={item.cents} className="grid grid-cols-[5rem_5rem_minmax(0,1fr)] items-center gap-3 py-2"><span className="text-xs text-foreground-secondary">{uiText(item.label)}</span><input type="number" min="0" step="1" value={quantity || ""} onChange={(event) => setQuantities((current) => ({ ...current, [item.cents]: Math.max(0, Math.floor(Number(event.target.value) || 0)) }))} aria-label={audit("quantity", { label: uiText(item.label) })} className="min-h-10 w-full border border-border bg-surface px-3 text-center text-sm text-foreground outline-none focus:border-accent" /><span className="text-right text-xs text-foreground">{formatMoney(item.cents * quantity / 100)}</span></div>; })}</div></section>)}<div className="flex justify-between border-t border-accent/40 pt-4"><span className="text-xs uppercase tracking-[0.16em] text-foreground-muted">{ui("mb25928c69902")}</span><strong className="text-lg text-accent">{formatMoney(denominationCents / 100)}</strong></div></div>}
               {dialog.type === "close" ? <div className="grid grid-cols-3 gap-2 border border-border bg-background/30 p-4 text-xs sm:gap-4"><div><span className="text-foreground-muted">{ui("m6ac87f344682")}</span><strong className="mt-1 block text-foreground">{formatMoney(dialog.session.expectedCash)}</strong></div><div><span className="text-foreground-muted">{ui("m319a2b6e851d")}</span><strong className="mt-1 block text-foreground">{uiText(Number.isFinite(numericAmount) ? formatMoney(numericAmount) : "—")}</strong></div><div><span className="text-foreground-muted">{uiText(reconciliationStatus(difference))}</span><strong className={`mt-1 block ${difference < 0 ? "text-rose-300" : "text-accent"}`}>{formatMoney(difference)}</strong></div></div> : null}
               <label className="block"><span className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{dialog.type === "close" ? difference !== 0 ? uiText("Discrepancy reason *") : uiText("Closing note (Optional)") : dialog.type === "open" ? uiText("Opening note (Optional)") : uiText("Note / reason (Optional)")}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} className="mt-2 w-full resize-y border border-border bg-background px-4 py-3 text-foreground outline-none focus:border-accent" /></label>
-              {feedback ? <p className="text-sm text-rose-300">{uiText(feedback)}</p> : null}
+
             </div>
           )}
         </div>

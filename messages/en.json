@@ -1537,7 +1537,10 @@
     "mdb7bfc91720b": "Content could not be loaded. No later fields were saved.",
     "authFormUnavailable": "Unable to process your request right now. Please try again.",
     "reviewLinkValidation": "Use a direct Google review submission link.",
-    "customerCalendarDeleteBusy": "Calendar synchronization is stopping. Please try deleting your account again shortly."
+    "customerCalendarDeleteBusy": "Calendar synchronization is stopping. Please try deleting your account again shortly.",
+    "phoneVerificationRequired": "Phone changes for registered accounts require customer verification.",
+    "phoneInvalidFormat": "Enter a valid international phone number.",
+    "signupVerificationUnavailable": "Signup verification unavailable"
   },
   "communication": {
     "reserved": "{count, plural, one {# appointment reserved} other {# appointments reserved}}",
@@ -2734,7 +2737,8 @@
     "reportExpenseNote": "SMS usage is counted once. Prepaid balance, top-ups and individual app message prices are not added as expenses.",
     "reportResultNote": "Operating result includes known SMS expenses only; other business operating expenses are not modeled.",
     "reportFxNote": "CHF conversion uses historical ECB reference rates on or before the usage date. Full precision and rate provenance remain in the saved snapshot and CSV audit.",
-    "reportBalanceNote": "The displayed balance is at retrieval time, not a historical period balance."
+    "reportBalanceNote": "The displayed balance is at retrieval time, not a historical period balance.",
+    "accountSmsScope": "Account-wide SMS spending includes authentication SMS. Appointment delivery counters exclude authentication messages."
   },
   "dropdown": {
     "placeholder": "Select an option",
@@ -2743,5 +2747,69 @@
     "loading": "Loading…",
     "required": "Select an option to continue.",
     "clear": "Clear selection"
+  },
+  "toast": {
+    "success": "Success",
+    "error": "Something went wrong",
+    "warning": "Please note",
+    "info": "Information",
+    "close": "Dismiss notification",
+    "region": "Notifications"
+  },
+  "phoneVerification": {
+    "heading": "Phone verification",
+    "description": "Verify your account phone once after email confirmation. No SMS code is required for later logins or bookings.",
+    "statusVerified": "Verified phone",
+    "statusUnverified": "Phone not verified",
+    "statusUnknown": "Verification status unavailable",
+    "phone": "Phone number",
+    "change": "Change phone number",
+    "send": "Send verification code",
+    "resend": "Request another code",
+    "verify": "Verify phone",
+    "code": "Six-digit verification code",
+    "expires": "The code expires after five minutes.",
+    "preserve": "Your currently verified number stays active until the replacement is verified.",
+    "countdown": "Try again in {seconds}s",
+    "loading": "Please wait…",
+    "sent": "The SMS request was accepted. Enter the code when it arrives.",
+    "verified": "Your phone number has been verified.",
+    "errors": {
+      "invalid_phone": "Enter a valid international phone number.",
+      "invalid_code": "This code is invalid or expired. Please request a new code.",
+      "rate_limited": "Please wait before trying again.",
+      "phone_exists": "This phone number cannot be added to this account.",
+      "destination": "Verification is available for Swiss numbers and explicitly authorized test recipients only.",
+      "disabled": "Phone verification is not currently enabled.",
+      "unavailable": "We couldn't complete phone verification. Please try again."
+    },
+    "sentTo": "Code sent to {phone}"
+  },
+  "signup": {
+    "progress": "Registration progress",
+    "details": "Account details",
+    "email": "Verify email",
+    "phone": "Verify phone",
+    "emailDescription": "Enter the code sent to {email}.",
+    "code": "Six-digit email code",
+    "verifyEmail": "Verify email",
+    "emailExpires": "The code expires after 10 minutes. Never share it.",
+    "loading": "Please wait…",
+    "resend": "Request another code",
+    "countdown": "Try again in {seconds}s",
+    "changeEmail": "Correct email / start again",
+    "correctEmail": "Start again with the correct address. The previous account is not deleted. If you already verified it, sign in to resume.",
+    "alreadyCode": "I already have an email code",
+    "resent": "The verification email request was accepted.",
+    "resumePhone": "You can return later and sign in to finish verification. Codes are never resent automatically.",
+    "errors": {
+      "invalid_code": "The code is invalid or expired. Request another code.",
+      "invalid_email": "Enter a valid email address.",
+      "invalid_phone": "Enter a valid, complete international phone number.",
+      "destination": "Verification is available for Swiss numbers and authorized test numbers only.",
+      "signup_paused": "Registration is temporarily paused. Please try again later.",
+      "rate_limited": "Please wait before trying again.",
+      "unavailable": "Verification is currently unavailable. Please try again."
+    }
   }
 }

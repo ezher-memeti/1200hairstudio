@@ -94,6 +94,17 @@ export async function updateSession(request: NextRequest, initialResponse?: Next
   } = await supabase.auth.getUser();
   const authDuration = elapsedMilliseconds(authStartedAt);
 
+  // Only customer API access is gated; signup/phone verification, guest and admin routes stay independent.
+  if(user && !error && (/^\/api\/customer(?:\/|$)/.test(pathname) || /^\/api\/account(?:\/|$)/.test(pathname) && pathname!=="/api/account/phone-verification")) {
+    const {data:pending,error:pendingError}=await supabase.rpc("signup_pending_self");
+    if(pendingError || typeof pending!=="boolean" || pending===true) {
+      const blocked=NextResponse.json({success:false,code:pendingError||typeof pending!=="boolean"?"unavailable":"signup_required"},{status:pendingError||typeof pending!=="boolean"?503:403,headers:{"Cache-Control":"private, no-store"}});
+      response.cookies.getAll().forEach(cookie=>blocked.cookies.set(cookie));
+      return blocked;
+    }
+  }
+
+
   // Only legacy, unprefixed UI requests need account-locale negotiation.
   if (user && !error && !request.cookies.get(localeCookie) && !/^\/(?:de|en|api|auth|_next)(?:\/|$)/.test(pathname) && !/\.[^/]+$/.test(pathname)) {
     const [{ data: customer }, { data: profile }] = await Promise.all([

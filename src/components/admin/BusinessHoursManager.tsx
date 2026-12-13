@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useLocale } from "next-intl";
 import { weekdayLabels } from "@/i18n/format";
 import { useUiText } from "@/i18n/use-ui-text";
@@ -211,6 +212,8 @@ export default function BusinessHoursManager({
     });
   }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
+  useActionToast(saveState === "saved" ? ui("mc0ae8f6ea841") : "", "success");
   return (
     <section className="space-y-8">
       <div className="space-y-2">
@@ -243,13 +246,7 @@ export default function BusinessHoursManager({
         </div>
       ) : null}
 
-      {feedback ? (
-        <div className="border border-border bg-surface px-5 py-4">
-          <p className="font-primary text-sm text-foreground-secondary">
-            {uiText(feedback)}
-          </p>
-        </div>
-      ) : null}
+
 
       <div className="space-y-3">
         {sortedRows.map((row) => (
@@ -288,9 +285,7 @@ export default function BusinessHoursManager({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-h-6">
-          {saveState === "saved" ? (
-            <p className="font-primary text-sm text-success">{ui("mc0ae8f6ea841")}</p>
-          ) : null}
+
           {saveState === "saving" || isPending ? (
             <p className="font-primary text-sm text-foreground-secondary">
               {ui("mae7e887517b0")}</p>

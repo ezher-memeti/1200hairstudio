@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import RecoveryCodeInput from "./RecoveryCodeInput";
@@ -80,6 +81,9 @@ export default function PasswordRecoveryForm(){
     await run(async()=>{const result=await recoveryRequest("password",{email:normalizeAuthEmail(email),password,confirmPassword,locale});setPassword("");setConfirmPassword("");if(result.success&&result.code==="password_updated"){clearStored();router.replace("/login?reset=success");}else feedback(result);});
   }
   async function changeEmail(){await run(async()=>{const result=await recoveryRequest("cancel",{locale});if(!result.success&&result.code!=="recovery_expired"){feedback(result);return;}clearStored();setResendUntil(0);setVerifyUntil(0);setStep("email");setToken("");setPassword("");setConfirmPassword("");setMessage("");});}
+  const fieldError = ["invalidEmail", "invalidCode", "invalidOrExpired", "passwordInvalid", "samePassword", "weakPassword", "mismatch"].some(key => error === t(key));
+  useActionToast(error && !fieldError ? error : "", "error");
+  useActionToast(message, "success");
   return <form noValidate onSubmit={event=>{event.preventDefault();if(checking)return;void(step==="email"?send():step==="code"?verify():update());}} className="w-full max-w-md space-y-6 border border-border bg-surface px-5 py-6 sm:px-7 sm:py-8" aria-busy={busy||checking}>
     <div className="space-y-3"><p className="font-primary text-xs uppercase tracking-[0.28em] text-foreground-secondary">1200 HAIRSTUDIO</p>
       <ol aria-label={t("steps")} className="flex gap-3 text-xs text-foreground-muted">{["email","code","password"].map((item,index)=><li key={item} aria-current={step===item?"step":undefined} className={step===item?"text-accent":""}>{index+1}<span className="sr-only"> {t(item+"Step")}</span></li>)}</ol>
@@ -89,9 +93,9 @@ export default function PasswordRecoveryForm(){
     </div>
     {checking?<p role="status" className="text-sm text-foreground-secondary">{t("checking")}</p>:<fieldset disabled={busy} key={step} className={"min-w-0 space-y-5 "+styles.step}>
       {step==="email"&&<label className="block space-y-3 text-sm text-foreground-secondary"><span>{t("emailLabel")}</span><input type="email" autoComplete="email" maxLength={254} required value={email} onChange={event=>{setEmail(event.target.value);setError("");setMessage("");}} className={inputClass}/></label>}
-      {step==="code"&&<RecoveryCodeInput value={token} onChange={value=>{setToken(value);setError("");setMessage("");}} label={t("codeLabel")} invalid={Boolean(error)} errorId={errorId} disabled={busy}/>}
+      {step==="code"&&<RecoveryCodeInput value={token} onChange={value=>{setToken(value);setError("");setMessage("");}} label={t("codeLabel")} invalid={Boolean(error) && fieldError} errorId={errorId} disabled={busy}/>}
       {step==="password"&&<><label className="block space-y-3 text-sm text-foreground-secondary"><span>{t("newPassword")}</span><div className="relative"><input type={show?"text":"password"} autoComplete="new-password" minLength={8} maxLength={1024} required value={password} onChange={event=>{setPassword(event.target.value);setError("");}} className={inputClass+" pr-12"}/><button type="button" onClick={()=>setShow(value=>!value)} aria-label={t(show?"hidePassword":"showPassword")} aria-pressed={show} className="absolute right-0 top-0 flex size-10 items-center justify-center text-foreground-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">{show?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button></div></label><label className="block space-y-3 text-sm text-foreground-secondary"><span>{t("confirmPassword")}</span><input type={show?"text":"password"} autoComplete="new-password" required maxLength={1024} value={confirmPassword} onChange={event=>{setConfirmPassword(event.target.value);setError("");}} className={inputClass}/></label></>}
-      {message&&<p role="status" className="text-sm text-foreground-secondary">{message}</p>}{error&&<p id={errorId} role="alert" className="text-sm text-error">{error}</p>}
+      {error&&fieldError&&<p id={errorId} role="alert" className="text-sm text-error">{error}</p>}
       <button type="submit" disabled={busy||(step==="email"&&resendSeconds>0)||(step==="code"&&(verifySeconds>0||!/^\d{6}$/.test(token)))} className={buttonClass+" w-full"}>{busy&&<Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true"/>}{busy?t("working"):step==="email"&&resendSeconds>0?t("countdown",{seconds:resendSeconds}):step==="code"&&verifySeconds>0?t("countdown",{seconds:verifySeconds}):t(step==="email"?"send":step==="code"?"verify":"update")}</button>
       {step==="email"&&<button type="button" onClick={()=>{if(!isValidEmail(normalizeAuthEmail(email))){setError(t("invalidEmail"));return;}persist(0);setStep("code");setError("");}} className="min-h-11 text-left text-sm text-accent focus-visible:outline focus-visible:outline-accent">{t("alreadyHaveCode")}</button>}
       {step==="password"&&<button type="button" onClick={()=>void changeEmail()} className="min-h-11 text-sm text-foreground-secondary focus-visible:outline focus-visible:outline-accent">{t("changeEmail")}</button>}

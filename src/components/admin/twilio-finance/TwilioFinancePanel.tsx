@@ -1,4 +1,5 @@
 'use client';
+import { useActionToast } from '@/components/notifications/ActionFeedback';
 import AdminSelect from '@/components/admin/AdminSelect';
 import { useEffect,useState,useRef,useCallback } from 'react';
 import { useLocale,useTranslations } from 'next-intl';
@@ -30,9 +31,10 @@ export default function TwilioFinancePanel({view='compact',startDate,endDate,pre
  const counter=(expense:TwilioExpense,key:'usage'|'outbound')=>expense.optionalUnavailable?.includes(key==='usage'?'sms_quantity':'outbound_quantity')||(key==='outbound'&&expense.optionalUnavailable?.includes('outbound'))?t('unavailable'):units(expense[key]);
  const e=data?.expense,b=e?.balance.data,ops=data?.operations;
  const history=months===0?data?.expense:data?.history,historyRows=monthlyHistory(history,months);
- return <section id="twilio-finance" className="min-w-0 space-y-4 border border-border bg-surface p-4 sm:p-5" aria-busy={busy}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm uppercase tracking-wider text-accent">{t('heading')}</h2><button type="button" className={button} disabled={busy} onClick={()=>void load(true)}>{t('refresh')}</button></div>
+ useActionToast(error ? t(error) : "", "error");
+  return <section id="twilio-finance" className="min-w-0 space-y-4 border border-border bg-surface p-4 sm:p-5" aria-busy={busy}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm uppercase tracking-wider text-accent">{t('heading')}</h2><button type="button" className={button} disabled={busy} onClick={()=>void load(true)}>{t('refresh')}</button></div>
  {view==='settings'&&<div className="grid min-w-0 gap-3 sm:grid-cols-2">{(['start','end'] as const).map(k=><label key={k} className="min-w-0 text-xs text-foreground-muted">{t(k)}<input type="date" className="mt-1 min-h-11 w-full min-w-0 border border-border bg-background px-3 text-foreground" value={k==='start'?start:end} onChange={event=>(k==='start'?setStart:setEnd)(event.target.value)}/></label>)}</div>}
- {error&&<p role="alert" className="text-sm text-error">{t(error)}</p>}{busy&&!data&&<p role="status" className="text-sm text-foreground-muted">{t('loading')}</p>}
+ {busy&&!data&&<p role="status" className="text-sm text-foreground-muted">{t('loading')}</p>}
  {e&&<>
  <dl className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-3">{[
  [t('balance'),money(b?.amount,b?.currency)],
@@ -45,7 +47,7 @@ export default function TwilioFinancePanel({view='compact',startDate,endDate,pre
  {e.chf===null&&e.status!=='disabled'&&<p className="text-xs leading-5 text-foreground-secondary">{t(e.error==='financial_fx_unavailable'?'conversionPending':'financePending')}</p>}
  {view==='finance'&&<div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2 xl:grid-cols-3">{[[t('expenses'),money(data?.operating?.expensesChf)],[t('netIncome'),money(data?.operating?.netIncomeChf)],[t('margin'),marginNotApplicable(data?.operating)?t('notApplicable'):data?.operating?.margin==null?t('unavailable'):`${Number(data.operating.margin).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})}%`]].map(([label,value])=><div key={label}><p className="text-xs leading-5 text-foreground-muted">{label}</p><p className="mt-2 text-lg text-foreground">{value}</p></div>)}</div>}
  {view==='settings'&&<div className="space-y-3 border-t border-border pt-4"><label className="flex flex-wrap items-center justify-between gap-3 text-sm text-foreground-secondary">{t('history')}<AdminSelect aria-label={t('history')} className="min-w-0 sm:w-52" value={String(months)} onChange={value=>setMonths(Number(value))} options={[{value:"6",label:t('sixMonths'),localize:false},{value:"12",label:t('twelveMonths'),localize:false},{value:"0",label:t('selectedPeriod'),localize:false}]}/></label>{historyRows?.some(row=>row.value!==0)?<SingleBars rows={historyRows}/>:<p className="text-sm text-foreground-muted">{t(historyRows?'zeroSpending':'historyUnavailable')}</p>}</div>}
- <details className="group border-t border-border pt-3"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs uppercase tracking-wider text-foreground-secondary focus-visible:outline focus-visible:outline-accent [&::-webkit-details-marker]:hidden">{t('advanced')}<ChevronDown aria-hidden="true" size={15} className="shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-180"/></summary>
+ <details className="group border-t border-border pt-3"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs uppercase tracking-wider text-foreground-secondary focus-visible:outline focus-visible:outline-accent [&::-webkit-details-marker]:hidden">{t('advanced')}<ChevronDown aria-hidden="true" size={15} className="shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-180"/></summary><p className="mt-3 text-xs leading-5 text-foreground-muted">{t('accountSmsScope')}</p>
  <div className="space-y-4 pt-4 text-xs leading-5 text-foreground-muted">
  <p>{t('sourceNote')}</p><p>{t('preciseSpend')}: {Object.entries(e.original).map(([currency,value])=>`${value} ${currency}`).join(' / ')||t('unavailable')}</p><p>{t(e.status)} · {t(e.freshness)} · {e.start} – {e.end} {t('utc')}</p><p>{t('balanceSynced')}: {timestamp(e.balance.fetchedAt)} · {t(e.balance.freshness)}</p>
  {e.optionalUnavailable?.length?<p>{t('optionalUnavailable')}</p>:null}

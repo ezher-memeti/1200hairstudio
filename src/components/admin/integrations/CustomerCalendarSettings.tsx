@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import AdminSelect from "@/components/admin/AdminSelect";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -75,6 +76,7 @@ export default function CustomerCalendarSettings() {
   }
   const button =
     "min-h-11 border border-border px-4 py-2 text-xs text-foreground-secondary transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40";
+  useActionToast(notice ? t(notice === "saved" ? "admin.saved" : "errors.unavailable") : "", notice === "saved" ? "success" : "error");
   if (!data)
     return (
       <section className="mt-7 min-w-0 space-y-3 border border-border bg-background-secondary p-4 sm:p-6">
@@ -176,11 +178,7 @@ export default function CustomerCalendarSettings() {
           {t("admin.retry")}
         </button>
       </details>
-      {notice && (
-        <p role="status" className="text-xs text-foreground-secondary">
-          {t(notice === "saved" ? "admin.saved" : "errors.unavailable")}
-        </p>
-      )}
+
     </section>
   );
 }

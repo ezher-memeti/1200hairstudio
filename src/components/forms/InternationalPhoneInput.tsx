@@ -14,6 +14,7 @@ function Flag({country}:{country:CountryCode}) {
 export default function InternationalPhoneInput({value,onChange,name,label,required,disabled,variant="public",className=""}:{
   value:string;onChange:(value:string)=>void;name?:string;label?:string;required?:boolean;disabled?:boolean;variant?:"public"|"admin";className?:string;
 }) {
+  const validation=useTranslations("phoneVerification"),[touched,setTouched]=useState(false);
   const t=useTranslations("sms.appointmentControls"),locale=useLocale(),id=useId();
   const [country,setCountry]=useState<CountryCode|"">(()=>parseContactPhone(value)?.country??(value?"":"CH"));
   const [draft,setDraft]=useState(()=>nationalPhoneDisplay(value));
@@ -36,6 +37,7 @@ export default function InternationalPhoneInput({value,onChange,name,label,requi
     setCountry(parsed?.country??selected);setDraft(parsed?nationalPhoneDisplay(parsed.number):draft);
     emit(parsed?.number??draft);
   }
+  const invalid=Boolean(draft)&&!parseContactPhone(draft,country||undefined);
   const countryDescription=country?`${names.of(country)} +${getCountryCallingCode(country)}`:t("selectCountry");
   return <div className={`${styles.root} ${className}`}>
     <span id={`${id}-country`} className="sr-only">{countryDescription}</span>
@@ -45,8 +47,9 @@ export default function InternationalPhoneInput({value,onChange,name,label,requi
           options={["CH",...getCountries().filter(code=>code!=="CH")].map(code=>({value:code,label:`${names.of(code)} +${getCountryCallingCode(code as CountryCode)}`,localize:false,searchText:code,
             selectedLabel:<span aria-hidden className="inline-flex items-center gap-2 whitespace-nowrap text-sm"><Flag country={code as CountryCode}/><span>+{getCountryCallingCode(code as CountryCode)}</span></span>,icon:<Flag country={code as CountryCode}/>}))}/>
       </div>
-      <input id={id} aria-label={label??t("phone")} type="tel" inputMode="tel" autoComplete="tel-national" value={draft} required={required} disabled={disabled} onChange={event=>update(event.target.value)} onBlur={()=>setDraft(nationalPhoneDisplay(draft,country||undefined))} className={styles.number}/>
+      <input id={id} aria-label={label??t("phone")} type="tel" inputMode="tel" autoComplete="tel-national" aria-invalid={touched&&invalid||undefined} aria-describedby={touched&&invalid?`${id}-error`:undefined} value={draft} required={required} disabled={disabled} onChange={event=>update(event.target.value)} onBlur={()=>{setTouched(true);setDraft(nationalPhoneDisplay(draft,country||undefined));}} className={styles.number}/>
     </div>
+    {touched&&invalid&&<p id={`${id}-error`} role="alert" className="mt-2 text-xs text-error">{validation("errors.invalid_phone")}</p>}
     {name&&<input type="hidden" name={name} value={value} disabled={disabled}/>}
   </div>;
 }

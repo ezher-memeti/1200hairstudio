@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
 
@@ -16,6 +17,7 @@ export default function LanguageSwitcher() {
   const pathname = usePathname();
   const [pending, start] = useTransition();
   const [error, setError] = useState(false);
+  useActionToast(error ? copy("saveError") : "", "error");
   return <div className="flex shrink-0 items-center gap-2 font-primary text-[10px] tracking-[0.12em]" role="group" aria-label={displayText("Deutsch / English")}>
     {locales.map(value => <button key={value} type="button" disabled={pending} aria-pressed={locale === value}
       className={locale === value ? "text-accent" : "text-foreground-secondary hover:text-foreground"}
@@ -26,6 +28,6 @@ export default function LanguageSwitcher() {
         // A document navigation refreshes the root HTML language and server metadata too.
         window.location.assign(localizedPath(`${pathname}${window.location.search}${window.location.hash}`, value));
       })}>{value.toUpperCase()}</button>)}
-    {error && <span role="alert">{copy("saveError")}</span>}
+
   </div>;
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { canonicalContactPhone } from "@/lib/phone";
+import { canonicalContactPhone, parseContactPhone } from "@/lib/phone";
 
 import { safeLogDetails } from "@/lib/logging";
 import { revalidatePath } from "next/cache";
@@ -66,6 +66,11 @@ export async function updateAdminCustomer(input: {
     if (!email) {
       return { error: "Email is required." };
     }
+
+    const { data: current, error: currentError } = await supabase.from("customers").select("phone,is_registered").eq("id", customerId).maybeSingle();
+    if (currentError || !current) return { error: "Customer not found." };
+    if(!current.is_registered && phone && !parseContactPhone(phone))return {error:"Enter a valid international phone number."};
+    if (current.is_registered && phone !== canonicalContactPhone(current.phone ?? "")) return { error: "Phone changes for registered accounts require customer verification." };
 
     const { error } = await supabase
       .from("customers")

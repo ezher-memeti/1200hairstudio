@@ -70,6 +70,7 @@ async function updateExistingCustomer(
   }
 
   if (
+    !customer.is_registered && !input.isRegistered &&
     phone &&
     phone !== customer.phone &&
     (!customer.phone || !customer.is_registered || input.isRegistered)
@@ -132,7 +133,7 @@ export async function resolveCustomerByEmail(
       profile_id: input.profileId ?? null,
       full_name: input.fullName.trim(),
       email,
-      phone: canonicalContactPhone(input.phone),
+      phone: input.isRegistered ? null : canonicalContactPhone(input.phone),
       is_registered: input.isRegistered,
     })
     .select("*")

@@ -1,4 +1,5 @@
 "use client";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
 import AppointmentCalendarAction from "@/components/account/AppointmentCalendarAction";
 import { useUiText } from "@/i18n/use-ui-text";
 
@@ -95,6 +96,7 @@ export default function BookingManagementView({
     });
   }
 
+  useActionToast(feedback && uiText(feedback), undefined, feedback);
   return (
     <div className="mx-auto w-full max-w-4xl border border-border bg-surface">
       <div className="border-b border-border px-5 py-6 sm:px-8 sm:py-8">
@@ -137,7 +139,7 @@ export default function BookingManagementView({
           </div>
         )}
         <AppointmentCalendarAction access={{managementToken:token}} revision={displayBooking.date+displayBooking.time+displayBooking.status} explain/>
-        {feedback ? <p className="mt-5 border-t border-border pt-5 font-primary text-sm text-foreground-secondary" role="status">{uiText(feedback)}</p> : null}
+
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ const root = process.cwd(),
   try {
     await build({
       stdin: {
-        contents: `import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Customer from'${root}/src/components/account/CustomerCalendarSection';import AppointmentCalendarAction from'${root}/src/components/account/AppointmentCalendarAction';import Admin from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('admin')?<Admin/>:p.has('hint')?<AppointmentCalendarAction access={{appointmentId:'11111111-1111-4111-8111-111111111111'}} explain/>:<Customer/>}</NextIntlClientProvider></React.StrictMode>);`,
+        contents: `import ToastProvider from '${root}/src/components/notifications/ToastProvider';import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import Customer from'${root}/src/components/account/CustomerCalendarSection';import AppointmentCalendarAction from'${root}/src/components/account/AppointmentCalendarAction';import Admin from'${root}/src/components/admin/integrations/CustomerCalendarSettings';import en from'${root}/messages/en.json';import de from'${root}/messages/de.json';const p=new URLSearchParams(location.search),locale=p.get('locale')||'en';createRoot(document.getElementById('root')).render(<React.StrictMode><NextIntlClientProvider locale={locale} messages={locale==='en'?en:de} timeZone="Europe/Zurich">{p.has('admin')?<Admin/>:p.has('hint')?<AppointmentCalendarAction access={{appointmentId:'11111111-1111-4111-8111-111111111111'}} explain/>:<Customer/>}<ToastProvider/></NextIntlClientProvider></React.StrictMode>);`,
         loader: "tsx",
         resolveDir: root,
       },
@@ -60,7 +60,7 @@ const root = process.cwd(),
       }
       if (req.url === "/style.css") {
         res.setHeader("Content-Type", "text/css");
-        return res.end(css);
+        return res.end(css+fs.readFileSync(path.join(temp,'bundle.css'),'utf8'));
       }
       res.end(
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><main id="root" class="mx-auto max-w-4xl p-4 sm:p-8"></main><script src="/bundle.js"></script>',

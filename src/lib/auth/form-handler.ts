@@ -1,5 +1,7 @@
+import { rememberSignup, signupConfiguration } from "@/lib/auth/signup-progress";
+import { signupReturnPath } from "@/lib/auth/signup-state";
 
-import { canonicalContactPhone } from "@/lib/phone";
+import { parseContactPhone } from "@/lib/phone";
 import "server-only";
 import { checkRecoveryConfiguration, recoveryClient } from "./recovery-session";
 import { createHmac } from "node:crypto";
@@ -78,11 +80,12 @@ export async function handleAuthForm(request: Request, operation: Operation) {
       const forbidden = error instanceof Error && error.message === "forbidden";
       return reply({ success: false, code: forbidden ? "forbidden" : "invalid_request" }, forbidden ? 403 : 400);
     }
-    const allowed = operation === "register" ? ["email", "locale", "password", "fullName", "phone", "marketingEmailConsent"] : ["email", "locale"];
+    const allowed = operation === "register" ? ["email", "locale", "password", "fullName", "phone", "marketingEmailConsent", "returnPath", "flow"] : ["email", "locale"];
     if (Object.keys(body).some(key => !allowed.includes(key)) || !isLocale(body.locale)) return reply({ success: false, code: "invalid_request" }, 400);
     const email = normalizeAuthEmail(body.email);
     if (!email || email.length > 254 || !isValidEmail(email)) return reply({ success: false, code: "invalid_email" }, 400);
     if (operation === "register") {
+      if(body.flow!==undefined && body.flow!=="unified")return reply({success:false,code:"invalid_request"},400);
       if (typeof body.password !== "string" || validatePassword(body.password)) return reply({ success: false, code: "invalid_password" }, 400);
       if (typeof body.fullName !== "string" || !body.fullName.trim() || body.fullName.length > 200 || typeof body.phone !== "string" || !body.phone.trim() || body.phone.length > 80 || typeof body.marketingEmailConsent !== "boolean") return reply({ success: false, code: "invalid_request" }, 400);
     }
@@ -121,11 +124,22 @@ export async function handleAuthForm(request: Request, operation: Operation) {
       }
     }
     if (exists) return duplicate();
-    const supabase = await createClient();
+    const config=await signupConfiguration();
+    if(config.signup_paused)return reply({success:false,code:"signup_paused"},503);
+    // This OTP UI must not silently create legacy, unenrolled accounts during a partial rollout.
+    if(body.flow==="unified" && config.signup_otp_enabled!==true){
+      console.warn("[AUTH] Unified signup rejected: activation disabled");
+      return reply({success:false,code:"signup_unavailable"},503);
+    }
+    const phone=parseContactPhone(body.phone);
+    if(!phone)return reply({success:false,code:"invalid_phone"},400);
+    if(config.signup_otp_enabled && !config.enabled)return reply({success:false,code:"unavailable"},503);
+    if(config.signup_otp_enabled && phone.country!=="CH" && !(phone.country==="MK" && config.mk_test_phones?.includes(phone.number)))return reply({success:false,code:"destination"},400);
+    const supabase = config.signup_otp_enabled ? recoveryClient() : await createClient();
     const { data, error } = await supabase.auth.signUp({
       email, password: body.password as string,
       options: { emailRedirectTo: signupRedirectUrl(request, body.locale), data: {
-        preferred_locale: body.locale, full_name: (body.fullName as string).trim(), phone: canonicalContactPhone(body.phone as string), marketing_email_consent: body.marketingEmailConsent,
+        preferred_locale: body.locale, full_name: (body.fullName as string).trim(), phone: phone.number, marketing_email_consent: body.marketingEmailConsent, signup_return_path:signupReturnPath(body.returnPath),
       } },
     });
     if (error) {
@@ -136,7 +150,13 @@ export async function handleAuthForm(request: Request, operation: Operation) {
     // Supabase may obfuscate a concurrently-created confirmed account instead of returning an error.
     if (data.user?.identities?.length === 0) return duplicate();
     if (!data.user) throw new Error("unavailable");
-    return reply({ success: true, hasSession: Boolean(data.session) });
+    if(config.signup_otp_enabled && data.session){
+      console.warn("[AUTH] Unified signup rejected: unexpected authenticated session");
+      return reply({success:false,code:"unavailable"},503);
+    }
+    if(config.signup_otp_enabled) await rememberSignup(request,data.user.id);
+    if(config.signup_otp_enabled)console.info("[AUTH] Signup accepted: email verification required; session not established; progress saved");
+    return reply({ success: true, hasSession: Boolean(data.session), unified:config.signup_otp_enabled===true, flow:config.signup_otp_enabled?"unified":"legacy", ...(config.signup_otp_enabled?{nextStep:"email"}:{}) });
   } catch (error) {
     console.error("[AUTH] Form request failed", authFormFailureDetails(error, operation, rpc));
     return reply({ success: false, code: "unavailable" }, 503);

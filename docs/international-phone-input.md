@@ -6,7 +6,7 @@ The shared `InternationalPhoneInput` uses the existing `AdminSelect`; it does no
 
 The previous country trigger showed ISO text, while its adjacent input displayed the complete E.164 value again. A fixed-width selector and nested two-column email/phone grid squeezed the national number inside the New Appointment customer column. Viewport breakpoints did not account for narrow columns on large screens.
 
-The updated control displays a local SVG flag and calling code. `phone-presentation.ts` formats the national portion without a duplicated calling code, stripping formatting-only trunk prefixes while retaining significant zeros (for example Italy). Existing `parseContactPhone` remains unchanged and authoritative. Valid values passed to `onChange` and the optional hidden named form field remain E.164; invalid or ambiguous drafts remain available for existing validation/correction. Formatting occurs on blur or international paste, so normal typing does not fight the caret.
+The updated control displays a local SVG flag and calling code. `phone-presentation.ts` formats the national portion without a duplicated calling code, stripping formatting-only trunk prefixes while retaining significant zeros (for example Italy). `parseContactPhone` remains authoritative and now explicitly checks possibility, numbering-plan validity and the E.164 15-digit ceiling. Invalid drafts show localized blur feedback; registration and sends validate again server-side. Valid values passed to `onChange` and the optional hidden named form field remain E.164; invalid or ambiguous drafts remain available for existing validation/correction. Formatting occurs on blur or international paste, so normal typing does not fight the caret.
 
 A CSS container query stacks the country selector above the number below 320px of available control width. Wider controls share one row and a subtle separator. The editable number uses 16px text to avoid iOS input-focus zoom. Country names and calling codes remain available to assistive technology, with decorative flags hidden from screen readers. The dropdown retains its existing portalled, searchable, keyboard-accessible behavior.
 
@@ -15,8 +15,8 @@ A CSS container query stacks the country selector above the number below 320px o
 - Admin New Appointment: name, email and phone each occupy the full customer column. Existing appointment editing does not expose an editable phone field, so no new editing functionality was added.
 - Public booking: the same details step serves guest and registered customers; phone and email span the form width.
 - Registration: existing full-width phone placement retained; multi-control wrapper is no longer an implicit HTML label.
-- Customer account/profile editing: fields use full-width rows.
-- Admin customer editing: shared control retained in its existing vertical form; wrapper corrected. Customer creation through New Appointment uses the same control.
+- Customer account/profile editing: account phone identity is read-only in the name editor; the native verification panel uses this full-width shared control for verified replacements. See [native-phone-verification.md](native-phone-verification.md).
+- Admin customer editing: shared control retained in its existing vertical form; registered identity numbers are read-only and show Auth-derived verification status. Guest correction remains editable. Customer creation through New Appointment uses the same control.
 - Admin SMS test recipient: uses the same phone control and retains its localized recipient label and E.164 request payload.
 
 No customer data is corrected automatically. Existing explicit phone-correction and SMS controls remain unchanged.

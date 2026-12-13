@@ -1,0 +1,47 @@
+.viewport {
+  position: fixed;
+  margin: 0;
+  left: auto;
+  bottom: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 2147483647;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: min(380px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  pointer-events: none;
+}
+.stack { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
+.item {
+  --toast-accent: var(--info);
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 32px;
+  gap: 12px;
+  padding: 16px 12px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  pointer-events: auto;
+  animation: toast-enter 180ms ease-out both;
+  flex-shrink: 0;
+}
+.item[data-tone="success"] { --toast-accent: var(--success); }
+.item[data-tone="error"] { --toast-accent: var(--error); }
+.item[data-tone="warning"] { --toast-accent: var(--warning); }
+.item[data-exiting] { animation: toast-exit 180ms ease-in both; }
+.icon { color: var(--toast-accent); margin-top: 2px; }
+.copy { min-width: 0; overflow-wrap: anywhere; }
+.title { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.description { margin: 4px 0 0; font-size: 13px; line-height: 1.65; color: var(--foreground-secondary); white-space: pre-line; }
+.close { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-top: -5px; border: 0; background: transparent; color: var(--foreground-secondary); cursor: pointer; transition: color 150ms; }
+.close:hover { color: var(--foreground); }
+.close:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.progress { position: absolute; bottom: 0; left: 0; height: 2px; width: 100%; background: var(--toast-accent); transform-origin: left; animation: toast-countdown 5000ms linear both; animation-delay: var(--toast-age, 0ms); }
+@keyframes toast-enter { from { opacity: 0; transform: translate3d(12px,-4px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@keyframes toast-exit { from { opacity: 1; } to { opacity: 0; transform: translate3d(12px,0,0); } }
+@keyframes toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .item, .item[data-exiting], .progress { animation: none; } .close { transition: none; } .item[data-exiting] { opacity: 0; } }
