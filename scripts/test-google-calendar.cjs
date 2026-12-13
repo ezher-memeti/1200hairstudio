@@ -57,6 +57,7 @@ const env={GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CALENDAR_CLIENT_ID:'synthetic-c
  await worker.reconcileJob(db,config,integration,job,fake);assert.equal(insertions,1);assert.equal(mapping.sync_status,'synced');
  await worker.reconcileJob(db,config,integration,job,fake);assert.equal(insertions,1);assert.equal(patches,0);
  source={...source,start_at:'2099-07-01T10:00:00Z',end_at:'2099-07-01T11:00:00Z'};await worker.reconcileJob(db,config,integration,job,fake);assert.equal(patches,1);
+ await worker.reconcileJob(db,config,integration,{...job,verify_external:false},{...fake,get:async()=>{throw Error('unchanged event must not read Google')}});
  external.summary='External edit';await worker.reconcileJob(db,config,integration,job,fake);assert.equal(external.summary,'Haarschnitt');
  const previous=mapping.google_event_id;external=null;await worker.reconcileJob(db,config,integration,job,fake);assert.notEqual(mapping.google_event_id,previous);assert.equal(mapping.event_generation,2);
  // A replacement generation remains pending after an ambiguous insert, so a
@@ -75,12 +76,12 @@ const env={GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CALENDAR_CLIENT_ID:'synthetic-c
  await assert.rejects(worker.reconcileJob(db,{...config,environment:'preview:synthetic',testIds:[]},integration,job,fake),e=>e.code==='configuration');
  source={...appointment,status:'cancelled'};mapping=null;external=null;const before=insertions;await worker.reconcileJob(db,config,integration,job,fake);assert.equal(insertions,before);
  // Shared calendar/refresh errors consume bounded job attempts and honor provider backoff.
- const healthCalls=[];let healthFailure={response:{status:429,headers:{'retry-after':'600'}}};
+ const healthCalls=[];let healthClaimed=false;let healthFailure={response:{status:429,headers:{'retry-after':'600'}}};
  class HealthProvider {async validateCalendar(){throw healthFailure;}}
  const healthDB={from:()=>({update(){return this;},select(){return this;},eq(){return this;},then:resolve=>Promise.resolve({data:null,error:null,count:0}).then(resolve)})};
- const healthWorker=loader({'./config':{configuration:()=>config},'./crypto':{decrypt:()=> 'synthetic-refresh'},'./provider':{...providerModule,CalendarProvider:HealthProvider},'./store':{integrationFor:async()=>integration,credentialFor:async()=> 'synthetic-encrypted',rpc:async(db,name,args)=>{healthCalls.push([name,args]);return name==='gc_claim'?[job]:true;}},'@/lib/supabase/admin':{createAdminClient:()=>healthDB}})('src/lib/google-calendar/worker.ts');
+ const healthWorker=loader({'./config':{configuration:()=>config},'./crypto':{decrypt:()=> 'synthetic-refresh'},'./provider':{...providerModule,CalendarProvider:HealthProvider},'./store':{integrationFor:async()=>integration,credentialFor:async()=> 'synthetic-encrypted',rpc:async(db,name,args)=>{healthCalls.push([name,args]);if(name==='gc_claim'){if(healthClaimed)return[];healthClaimed=true;return[job];}return true;}},'@/lib/supabase/admin':{createAdminClient:()=>healthDB}})('src/lib/google-calendar/worker.ts');
  await healthWorker.processCalendarJobs();assert.equal(healthCalls.find(([n])=>n==='gc_finish')[1].p_error,'rate_limited');assert.ok(healthCalls.find(([n])=>n==='gc_finish')[1].p_retry_seconds>=600);
- healthCalls.length=0;healthFailure={response:{status:401}};await healthWorker.processCalendarJobs();assert.ok(healthCalls.some(([n,a])=>n==='gc_problem'&&a.p_code==='authorization'&&a.p_pause));assert.equal(healthCalls.find(([n])=>n==='gc_finish')[1].p_retry_seconds,null);
+ healthCalls.length=0;healthClaimed=false;healthFailure={response:{status:401}};await healthWorker.processCalendarJobs();assert.ok(healthCalls.some(([n,a])=>n==='gc_problem'&&a.p_code==='authorization'&&a.p_pause));assert.equal(healthCalls.find(([n])=>n==='gc_finish')[1].p_retry_seconds,null);
  // Protected API, CSRF and disabled configuration. No DB query when disabled.
  let user={id},role='admin',enabled=false,dbCalls=0;
  const api=loader({'./oauth':{setupCalendar:async()=>{}},'@/lib/auth/customer':{getCurrentUserRole:async()=>({user,role})},'@/lib/supabase/admin':{createAdminClient:()=>{dbCalls++;return db;}},'./config':{...configModule,configuration:()=>enabled?config:null},'./store':{integrationFor:async()=>integration,rpc:async()=>true,credentialFor:async()=>null}})('src/lib/google-calendar/api.ts');

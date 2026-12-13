@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:background": "node scripts/test-background-processing.mjs && node scripts/test-background-drain.cjs",
     "test:pos": "node scripts/test-pos.mjs",
     "test:security-booking": "node scripts/test-security-booking.mjs",
     "test:authorization": "node scripts/test-authorization.mjs",

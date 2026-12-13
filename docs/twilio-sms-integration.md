@@ -1,3 +1,5 @@
+> Background-processing upgrade: apply the incremental migrations and rollout in [background-processing.md](./background-processing.md). The updated scheduler scripts require those migrations. Original setup SQL remains historical; do not rerun it on production.
+
 # Automatic transactional SMS — 1200 HAIRSTUDIO
 
 ## Scope and readiness
@@ -149,7 +151,7 @@ Preserve private credentials; restart genuine `next dev` on loopback, sign in as
 
 Masked paginated history includes type, appointment link, schedule/sent time, current status, errors, estimates, actual segments and available price/currency. Mock/test rows are `SIMULATED` and excluded from paid totals. Twilio accepted/sending states normalize to `QUEUED`; `SENT` does not mean device delivery. `DELIVERED`, `FAILED`, `UNDELIVERED` and `DELIVERY_UNKNOWN` remain distinct.
 
-Worker reconciliation checks one recent unpriced accepted SID per run for up to seven days without sending again. Twilio prices/segments can arrive later or remain unavailable; negative charge representations are stored as positive expenses. Usage sums each queue row once and separates currencies. The separate, explicitly enabled read-only financial extension now adds provider balance, account usage, historical CHF SMS expenses and consistent Finance/PDF/CSV snapshots. See [Twilio finance and reporting](twilio-finance-reporting.md) for its accounting source, migration, key permissions, caching and limitations. Application message prices remain reconciliation data, never a second expense.
+Worker reconciliation claims up to four due unpriced accepted SIDs per run for up to seven days without sending again. Persistent pricing retries start at five minutes, double to at most 24 hours, and have independent two-minute leases; missing prices no longer trigger minute-by-minute HTTP wakes. Delivery callbacks can still fill prices immediately. Twilio prices/segments can arrive later or remain unavailable; negative charge representations are stored as positive expenses. Usage sums each queue row once and separates currencies. The separate, explicitly enabled read-only financial extension now adds provider balance, account usage, historical CHF SMS expenses and consistent Finance/PDF/CSV snapshots. See [Twilio finance and reporting](twilio-finance-reporting.md) for its accounting source, migration, key permissions, caching and limitations. Application message prices remain reconciliation data, never a second expense.
 
 Default cap is 100 reserved live segments per UTC month (admin configurable 1–10000), plus ten dispatches per normalized phone/24h. Displayed remaining allowance uses reserved estimates, not an invoice. Unknown/permanent failures retain reservations conservatively. Actual cost can differ; Twilio account spending alerts remain an external control. Disabling SMS stops subsequent dispatches, not a message already accepted by Twilio.
 

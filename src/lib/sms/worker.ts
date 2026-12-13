@@ -26,9 +26,20 @@ export async function processSms(jobId?:string,adminTest?:{userId:string;origin:
  const processed=await dispatchJobs(db,jobs??[],c,jobId,adminTest);
  // Reconciliation reads provider status/price; it NEVER submits a new SMS.
  if(c.mode==="live"&&!c.localLive){
-  const {data:rows,error:reconcileError}=await db.from("sms_queue").select("id,provider_sid").eq("environment",c.environment).eq("delivery_mode","live").not("provider_sid","is",null).is("actual_price",null).gte("created_at",new Date(Date.now()-7*86400000).toISOString()).order("updated_at").limit(1);
+  const {data:rows,error:reconcileError}=await db.rpc("sms_claim_pricing",{p_environment:c.environment});
   if(reconcileError)console.warn("SMS RECONCILIATION LOOKUP FAILED",safeLogDetails(reconcileError));
-  for(const row of rows??[])try{const r=await fetchSmsStatus(row.provider_sid);const {error}=await db.rpc("sms_apply_status",{p_id:row.id,p_sid:row.provider_sid,p_status:r.status,p_error:r.error,p_segments:r.segments,p_price:r.price,p_currency:r.currency});if(error)throw error;}catch(error){console.warn("SMS STATUS RECONCILIATION FAILED",safeLogDetails(error));}
+  for(const row of rows??[]){
+   let pricingError:string|null=null;
+   try{
+    const r=await fetchSmsStatus(row.provider_sid);
+    const {error}=await db.rpc("sms_apply_status",{p_id:row.id,p_sid:row.provider_sid,p_status:r.status,p_error:r.error,p_segments:r.segments,p_price:r.price,p_currency:r.currency});
+    if(error)throw error;
+    if(r.price===null)pricingError="missing_price";
+   }catch(error){pricingError="provider_failure";console.warn("SMS STATUS RECONCILIATION FAILED",safeLogDetails(error));}
+   // The claim persists backoff BEFORE contacting Twilio, including on process crashes.
+   const finished=await db.rpc("sms_finish_pricing",{p_id:row.id,p_claim:row.pricing_claim,p_error:pricingError});
+   if(finished.error)console.warn("SMS PRICING RESULT PERSISTENCE FAILED",safeLogDetails(finished.error));
+  }
  }
  if(!c.localLive){const cleanup=await db.rpc("sms_cleanup");if(cleanup.error)console.warn("SMS RETENTION CLEANUP FAILED",safeLogDetails(cleanup.error));}
  return {processed,disabled:false};

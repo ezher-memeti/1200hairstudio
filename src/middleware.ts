@@ -5,6 +5,15 @@ import { isNonLocalizedPath, isLocale, localizedPath, localeCookie, resolveLocal
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function middleware(request: NextRequest) {
+  // Exact machine endpoints validate their own HMAC/bearer secret in the route.
+  // They do not carry a user session; avoid creating/refreshing a browser Auth client.
+  if ([
+    "/api/internal/jobs/google-calendar-sync",
+    "/api/internal/jobs/customer-calendar-sync",
+    "/api/internal/sms",
+    "/api/internal/admin-push",
+    "/api/internal/appointment-reminder-email",
+  ].includes(request.nextUrl.pathname)) return NextResponse.next();
   // Private subscription feeds authenticate their opaque bearer token, never a browser session.
   if (/^\/api\/calendar\/customer-feed\/[^/]+\/?$/.test(request.nextUrl.pathname)) return NextResponse.next();
   // Public PWA resources must never be localized or require a browser session.

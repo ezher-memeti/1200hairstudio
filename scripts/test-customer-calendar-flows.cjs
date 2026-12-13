@@ -210,6 +210,7 @@ const query = (data, error = null) => {
     await run();
     assert.equal(patchCount, 1);
     assert.equal(external.start.dateTime, "2099-07-02T10:00:00.000Z");
+    await worker.reconcileCustomerJob(db,config,settings,connection,{...job,verify_external:false},{...provider,get:async()=>{throw Error("unchanged customer event must not read Google");}});
     external.summary = "Externally edited";
     await run();
     assert.equal(patchCount, 2);
@@ -313,7 +314,7 @@ const query = (data, error = null) => {
             crypto.secretContext("google", "production", customer, integration),
           ),
         ccRpc: async (_db, name, args) => {
-          if (name === "cc_claim") return queued;
+          if (name === "cc_claim") { const claimed=queued;queued=[];return claimed; }
           if (name === "cc_wake") return true;
           if (name === "cc_problem") problems.push(args);
           if (name === "cc_finish") {
@@ -332,8 +333,9 @@ const query = (data, error = null) => {
       true,
     );
     enabled = true;
-    queued = [job];
+    queued = Array.from({length:4},(_,index)=>({...job,id:id(100+index)}));
     await processor.processCustomerCalendarJobs();
+    assert.equal(finished.length,4,"each claimed job records its own result");
     assert.equal(providerCalls, 1);
     assert.equal(problems[0].p_code, "configuration");
     assert.equal(finished[0].p_error, "configuration");

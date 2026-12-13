@@ -1,11 +1,12 @@
 -- OPERATOR-APPLIED ONLY, after 202612070001_twilio_sms.sql and app deployment.
+-- Requires 202612130003_sms_pricing_backoff.sql before installing this version.
 -- Enable pg_net, pg_cron and Vault in Supabase Dashboard first.
 -- Vault: sms_worker_url = https://1200hairstudio.ch/api/internal/sms
 -- Reuse admin_push_job_secret = existing ADMIN_PUSH_JOB_SECRET (>=32 chars).
 create or replace function public.sms_wake() returns void language plpgsql security definer set search_path='' as $$
 declare target text;secret text;
 begin
- if not exists(select 1 from public.sms_queue q join public.sms_settings s on s.singleton where s.enabled and q.environment=s.environment and q.delivery_mode=s.delivery_mode and q.created_at>=s.activated_at and ((q.status='PENDING' and q.scheduled_at<=now() and q.available_at<=now()) or(q.status='PROCESSING' and q.lease_until<now()) or(q.delivery_mode='live' and q.provider_sid is not null and q.actual_price is null and q.created_at>now()-interval '7 days'))) then return;end if;
+ if not exists(select 1 from public.sms_queue q join public.sms_settings s on s.singleton where s.enabled and q.environment=s.environment and q.delivery_mode=s.delivery_mode and q.created_at>=s.activated_at and ((q.status='PENDING' and q.scheduled_at<=now() and q.available_at<=now()) or(q.status='PROCESSING' and q.lease_until<now()) or(q.delivery_mode='live' and q.provider_sid is not null and q.actual_price is null and q.dispatch_at is not null and q.pricing_next_attempt_at<=now() and (q.pricing_lease_until is null or q.pricing_lease_until<now()) and q.created_at>now()-interval '7 days'))) then return;end if;
  select decrypted_secret into target from vault.decrypted_secrets where name='sms_worker_url' limit 1;
  select decrypted_secret into secret from vault.decrypted_secrets where name='admin_push_job_secret' limit 1;
  if target is distinct from 'https://1200hairstudio.ch/api/internal/sms' or secret is null or length(secret)<32 then return;end if;

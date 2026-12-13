@@ -1,3 +1,5 @@
+> Background-processing upgrade: apply the incremental migrations and rollout in [background-processing.md](./background-processing.md). The updated scheduler scripts require those migrations. Original setup SQL remains historical; do not rerun it on production.
+
 # Customer Calendar integration — manual rollout
 
 This is optional customer functionality, separate from the **administrator** Google Calendar integration. It is disabled by default in both server configuration and database settings. No SQL here is run automatically by Next.js or by a deployment. No existing administrator Calendar, Gmail, payment, booking, email reminder or push scheduler is replaced.
@@ -179,7 +181,7 @@ SELECT last_error_code,count(*) FROM public.customer_calendar_integrations
 WHERE last_error_code IS NOT NULL GROUP BY last_error_code;
 ```
 
-The scheduler does no Google requests when no claimable jobs exist. Apple feeds are dynamic and require no Google worker. Google initially enqueues up to 200 upcoming/mapped appointments after consent; bounded reconciliation fills additional pages. Up to four jobs per invocation run with eight-second provider timeouts, a 40-second work budget, three-minute leases, fair integration claiming and backoff/jitter. Periodic scans revisit each connected integration approximately every 15 minutes, subject to queue throughput. Pending/processing/failed jobs are not blindly re-enqueued by scans, preserving backoff and exhausted-job diagnostics. Exhausted failures require explicit admin Retry or relevant source/config/reconnect changes. Capacity must be monitored; no instant-delivery guarantee is made.
+The scheduler does no Google requests when no claimable jobs exist. Apple feeds are dynamic and require no Google worker. Google initially enqueues up to 200 upcoming/mapped appointments after consent; bounded reconciliation fills additional pages. Up to up to 32 jobs per invocation, four concurrently run with eight-second provider timeouts, a 40-second work budget, three-minute leases, fair integration claiming and backoff/jitter. Periodic scans revisit each connected integration approximately every 24 hours by default, subject to queue throughput. Pending/processing/failed jobs are not blindly re-enqueued by scans, preserving backoff and exhausted-job diagnostics. Exhausted failures require explicit admin Retry or relevant source/config/reconnect changes. Capacity must be monitored; no instant-delivery guarantee is made.
 
 ## Behavior and security boundaries
 

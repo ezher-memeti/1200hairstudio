@@ -130,12 +130,20 @@ await db.exec(`create schema vault;create schema net;create schema cron;create s
 create table vault.decrypted_secrets(name text,decrypted_secret text);
 create table public.synthetic_hmac_calls(payload text,secret text,algorithm text);
 create table public.synthetic_http_requests(url text,headers jsonb,body jsonb,timeout_ms int);
-create table cron.job(id bigserial,jobname text,schedule text,command text);
+create table cron.job(jobid bigserial,jobname text,schedule text,command text);
 create function extensions.hmac(data bytea,key bytea,type text) returns bytea language plpgsql as $$begin
 insert into public.synthetic_hmac_calls values(convert_from(data,'UTF8'),convert_from(key,'UTF8'),type);return decode(repeat('ab',32),'hex');end$$;
 create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$insert into public.synthetic_http_requests values(url,headers,body,timeout_milliseconds) returning 1::bigint$$;
-create function cron.schedule(name text,schedule text,command text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values(name,schedule,command) returning id$$;
+create function cron.schedule(name text,schedule text,command text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values(name,schedule,command) returning jobid$$;
 insert into vault.decrypted_secrets values('google_calendar_job_url','https://1200hairstudio.ch/api/internal/jobs/google-calendar-sync'),('google_calendar_job_secret','synthetic-scheduler-signing-secret-at-least-32');`);
+await db.exec(`create schema auth;create table auth.users(id uuid primary key,email_confirmed_at timestamptz,deleted_at timestamptz);
+alter table customers add column profile_id uuid,add column is_registered boolean,add column preferred_locale text;
+alter table appointments add column created_at timestamptz default now(),add column updated_at timestamptz default now();
+create function cron.unschedule(bigint) returns boolean language sql as $$delete from cron.job where jobid=$1 returning true$$;`);
+await db.exec(fs.readFileSync('supabase/customer-calendar-schema.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/customer-calendar-functions.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/202612130002_background_calendar_processing.sql','utf8'));
+await q("update google_calendar_integrations set status='connected',sync_enabled=true,last_scan_at=null where id=$1",[iid]);
 await db.exec(fs.readFileSync('supabase/google-calendar-scheduler.sql','utf8'));
 await q('select gc_scheduled_wake()');
 const request=await one('select * from synthetic_http_requests'),signed=await one('select * from synthetic_hmac_calls');

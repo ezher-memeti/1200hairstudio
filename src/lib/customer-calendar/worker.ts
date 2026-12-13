@@ -1,4 +1,5 @@
 import "server-only";
+import { drainCalendarJobs } from "@/lib/background/drain";
 import { randomInt } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeLogDetails } from "@/lib/logging";
@@ -99,7 +100,7 @@ export async function reconcileCustomerJob(
     (mapping?.google_calendar_id === calendar ||
       getZurichDateKeyFromIso(appointment.start_at) >= calendarTodayInZurich());
   if (!eligible) {
-    if (!mapping || mapping.google_calendar_id !== calendar) return;
+    if (!mapping || mapping.google_calendar_id !== calendar || mapping.sync_status === "deleted") return;
     await valid("delete");
     const external = await provider.get(calendar, mapping.google_event_id);
     if (external && external.status !== "cancelled") {
@@ -184,6 +185,10 @@ export async function reconcileCustomerJob(
     };
     await valid("upsert");
     await saveMapping(db, mapping);
+  }
+  if (job.verify_external === false && mapping.sync_status === "synced" && mapping.last_synced_payload_hash === desired) {
+    await valid("upsert");
+    return;
   }
   await valid("upsert");
   let external = await provider.get(calendar, mapping.google_event_id);
@@ -282,12 +287,15 @@ export async function processCustomerCalendarJobs(stamp?: number) {
     p_customers: config.testCustomers,
     p_appointments: config.testIds,
   });
-  const jobs = await ccRpc<CustomerJob[]>(db, "cc_claim", {
-    p_environment: config.environment,
-    p_customers: config.testCustomers,
-    p_appointments: config.testIds,
-  });
-  const results = await Promise.all(
+  // Reuse OAuth/provider and health validation within this bounded invocation.
+  const providers = new Map<string, Promise<CustomerCalendarProvider>>();
+  const results = await drainCalendarJobs(
+    () => ccRpc<CustomerJob[]>(db, "cc_claim", {
+      p_environment: config.environment,
+      p_customers: config.testCustomers,
+      p_appointments: config.testIds,
+    }),
+    jobs => Promise.all(
     jobs.map(async (job) => {
       let code: string | null = null,
         retry: number | null = null,
@@ -307,32 +315,24 @@ export async function processCustomerCalendarJobs(stamp?: number) {
           .eq("id", integration.id)
           .eq("epoch", integration.epoch);
         if (attempt.error) throw new Error("storage");
-        const cipher = await customerCredential(db, integration.id);
-        if (!cipher) throw new CalendarFailure("configuration");
-        let token;
-        try {
-          token = decryptCustomerSecret(
-            cipher,
-            secretContext(
-              "google",
-              config.environment,
-              integration.customer_id,
-              integration.id,
-            ),
-          );
-        } catch {
-          throw new CalendarFailure("configuration");
+        const providerKey = `${integration.id}:${integration.epoch}`;
+        let pending = providers.get(providerKey);
+        if (!pending) {
+          const current = integration;
+          pending = (async () => {
+            const cipher = await customerCredential(db, current.id);
+            if (!cipher) throw new CalendarFailure("configuration");
+            let provider: CustomerCalendarProvider;
+            try {
+              const token = decryptCustomerSecret(cipher, secretContext("google", config.environment, current.customer_id, current.id));
+              provider = new CustomerCalendarProvider(config, token);
+            } catch { throw new CalendarFailure("configuration"); }
+            await provider.validateCalendar(current.google_calendar_id!, current);
+            return provider;
+          })();
+          providers.set(providerKey, pending);
         }
-        let provider: CustomerCalendarProvider;
-        try {
-          provider = new CustomerCalendarProvider(config, token);
-        } catch {
-          throw new CalendarFailure("configuration");
-        }
-        await provider.validateCalendar(
-          integration.google_calendar_id!,
-          integration,
-        );
+        const provider = await pending;
         await reconcileCustomerJob(
           db,
           config,
@@ -411,9 +411,10 @@ export async function processCustomerCalendarJobs(stamp?: number) {
       }
       return code;
     }),
+    ), deadline,
   );
   return {
-    processed: jobs.length,
+    processed: results.length,
     successful: results.filter((x) => !x).length,
     failed: results.filter(Boolean).length,
   };

@@ -26,6 +26,7 @@ export type CustomerIntegration = {
   last_successful_sync_at: string | null;
 };
 export type CustomerJob = {
+  verify_external?: boolean;
   id: string;
   integration_id: string;
   appointment_id: string;

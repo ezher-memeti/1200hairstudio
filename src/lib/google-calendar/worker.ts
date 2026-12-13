@@ -1,4 +1,5 @@
 import "server-only";
+import { drainCalendarJobs } from "@/lib/background/drain";
 import { randomInt } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeLogDetails } from "@/lib/logging";
@@ -31,7 +32,7 @@ export async function reconcileJob(db: CalendarDB, config: CalendarConfig, integ
   const eligible = appointment && ["confirmed", "completed", "no_show"].includes(appointment.status) && (Boolean(mapping && mapping.google_calendar_id === integration.google_calendar_id) || (Number.isFinite(Date.parse(appointment.start_at)) && getZurichDateKeyFromIso(appointment.start_at) >= calendarTodayInZurich()));
   const calendarId = integration.google_calendar_id!;
   if (!eligible) {
-    if (!mapping || mapping.google_calendar_id !== calendarId) return;
+    if (!mapping || mapping.google_calendar_id !== calendarId || mapping.sync_status === "deleted") return;
     await valid();const external = await provider.get(calendarId, mapping.google_event_id);
     if (external && external.status !== "cancelled") {
       if (!ownsEvent(external, integration.id, job.appointment_id)) throw new CalendarFailure("ownership_conflict");
@@ -57,6 +58,8 @@ export async function reconcileJob(db: CalendarDB, config: CalendarConfig, integ
     mapping = { ...mapping, google_calendar_id: calendarId, google_event_id: eventId(integration.id, appointment.id, mapping.event_generation), sync_status: "pending", external_deleted_at: null };
     await writeMapping(db, mapping);
   }
+  // Event-driven no-op: periodic verification jobs still read Google to detect external edits.
+  if (job.verify_external === false && mapping.sync_status === "synced" && mapping.last_synced_payload_hash === hash) { await valid();return; }
   await valid();let external = await provider.get(calendarId, mapping.google_event_id);
   if (external?.status === "cancelled" || (!external && (mapping.external_deleted_at || (mapping.sync_status === "synced" && mapping.last_synced_at)))) {
     mapping = { ...mapping, event_generation: mapping.event_generation + 1, google_event_id: eventId(integration.id, appointment.id, mapping.event_generation + 1), sync_status: "pending", last_synced_at: null, last_synced_payload_hash: null, google_event_etag: null, external_deleted_at: null };
@@ -93,15 +96,19 @@ export async function processCalendarJobs(wakeSeconds?: number) {
   await db.from("google_calendar_integrations").update({ last_sync_attempt_at: new Date().toISOString() }).eq("id", integration.id).eq("environment", config.environment);
   const deadline = Date.now() + 40000;
   await rpc(db, "gc_scan", { p_id: integration.id, p_environment: config.environment, p_test_ids: config.testIds });
-  const jobs = await rpc<SyncJob[]>(db, "gc_claim", { p_environment: config.environment });
+  let checkedHealth = false;
+  let healthError: unknown = null;
+  const results = await drainCalendarJobs(
+    () => rpc<SyncJob[]>(db, "gc_claim", { p_environment: config.environment }),
+    async jobs => {
   // Health failures belong to the claimed jobs: honor Retry-After/backoff and
   // exhaustion rather than probing Google on every idle scheduler invocation.
-  let healthError: unknown = null;
-  if (jobs.length) {
-    try { await provider.validateCalendar(integration.google_calendar_id, integration); }
+  if (!checkedHealth) {
+    checkedHealth = true;
+    try { await provider.validateCalendar(integration.google_calendar_id!, integration); }
     catch (error) { healthError = error; }
   }
-  const results = await Promise.all(jobs.map(async job => {
+  return Promise.all(jobs.map(async job => {
     let code: string | null = null, retry: number | null = null;
     try { if (healthError) throw healthError;await reconcileJob(db, config, integration, job, provider, deadline); }
     catch (error) {
@@ -118,9 +125,10 @@ export async function processCalendarJobs(wakeSeconds?: number) {
     catch (error) { console.error("CALENDAR RESULT PERSISTENCE FAILED", safeLogDetails(error)); }
     return code;
   }));
+  }, deadline);
   const { count: failures } = await db.from("google_calendar_sync_jobs").select("id", { count: "exact", head: true }).eq("integration_id", integration.id).eq("status", "failed");
   if (results.some(x => !x)) {
     await db.from("google_calendar_integrations").update({ last_successful_sync_at: new Date().toISOString(), last_sync_attempt_at: new Date().toISOString(), ...(failures === 0 ? { last_error_code: null } : {}) }).eq("id", integration.id).eq("environment", config.environment).eq("epoch", integration.epoch).eq("status", "connected");
   }
-  return { processed: jobs.length, successful: results.filter(x => !x).length, failed: results.filter(Boolean).length };
+  return { processed: results.length, successful: results.filter(x => !x).length, failed: results.filter(Boolean).length };
 }
