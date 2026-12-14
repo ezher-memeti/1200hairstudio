@@ -1,0 +1,11 @@
+.control { position: relative; width: 100%; }
+.input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; }
+.slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 2vw, 10px); }
+.slot { display: flex; align-items: center; justify-content: center; min-width: 0; height: clamp(46px, 12vw, 56px); border: 1px solid var(--border); background: var(--surface); color: var(--foreground-muted); font-family: var(--font-primary), sans-serif; font-size: clamp(22px, 6vw, 28px); font-variant-numeric: tabular-nums; line-height: 1; transition: border-color 150ms ease, color 150ms ease; }
+.slot[data-filled] { color: var(--foreground); border-color: var(--foreground-muted); }
+.control[data-invalid] .slot { border-color: var(--error); }
+.slot[data-active] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.control[data-invalid] .slot[data-active] { outline-color: var(--error); }
+.control:has(.input:disabled) { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
+@media (forced-colors: active) { .slot[data-active] { outline-color: Highlight; } }

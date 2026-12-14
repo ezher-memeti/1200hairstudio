@@ -1,32 +1,39 @@
 "use client";
+import RecoveryCodeInput from "@/components/auth/RecoveryCodeInput";
+import PhoneVerification from "@/components/account/PhoneVerification";
+import { parseContactPhone } from "@/lib/phone";
+import { toast } from "@/lib/notifications/toast";
+import { useActionToast } from "@/components/notifications/ActionFeedback";
+import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
+import { Link as LocaleLink } from "@/i18n/navigation";
 
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { useState } from "react";
+import { useUiText } from "@/i18n/use-ui-text";
+
+import { useLocale, useTranslations } from "next-intl";
+
+
+import { useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUTH_GENERIC_SIGNUP_EXISTS_RESPONSE,
   AUTH_RATE_LIMIT_RESPONSE,
-  isRateLimitError,
+  normalizeAuthEmail,
   isValidEmail,
   validatePassword,
 } from "@/lib/auth/shared";
-import { createClient } from "@/lib/supabase/client";
+import { submitAuthForm } from "@/lib/auth/form-client";
 
-function mapRegisterError(message: string) {
-  const normalized = message.toLowerCase();
+export default function PublicRegisterForm({returnPath="/account",initialEmailStep=false}:{returnPath?:string;initialEmailStep?:boolean}) {
+  const t=useTranslations("signup"),otpErrorId="signup-email-error",locked=useRef(false);
+  const [ready,setReady]=useState(false);
+  const [step,setStep]=useState<"details"|"email"|"phone">(initialEmailStep?"email":"details"),[code,setCode]=useState(""),[maskedEmail,setMaskedEmail]=useState(""),[autoPhone,setAutoPhone]=useState(false),[until,setUntil]=useState(0),[now,setNow]=useState(Date.now()),[destination,setDestination]=useState(returnPath);
+  const seconds=Math.max(0,Math.ceil((until-now)/1000));
+  const uiText = useUiText();
 
-  if (
-    normalized.includes("already registered") ||
-    normalized.includes("already been registered") ||
-    normalized.includes("user already registered")
-  ) {
-    return AUTH_GENERIC_SIGNUP_EXISTS_RESPONSE;
-  }
+  const locale = useLocale();
+  const ui = useTranslations("ui");
 
-  return "Unable to create your account right now.";
-}
-
-export default function PublicRegisterForm() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,8 +45,28 @@ export default function PublicRegisterForm() {
   const [info, setInfo] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const finish=useCallback((path:string)=>{router.replace(path==="/book"?"/book":"/account");router.refresh();},[router]);
+  useEffect(()=>{let active=true;void fetch("/api/auth/signup",{cache:"no-store"}).then(r=>r.json()).then(result=>{if(!active)return;if(!result.success){setError(t("errors.unavailable"));return;}setReady(true);if(result.step==="complete"){finish(result.returnPath);return;}if(result.step==="email"||result.step==="phone")setStep(result.step);setMaskedEmail(result.maskedEmail??"");if(result.retryAfterSeconds){setNow(Date.now());setUntil(Date.now()+result.retryAfterSeconds*1000)}setDestination(result.returnPath??returnPath);}).catch(()=>{if(active)setError(t("errors.unavailable"))});return()=>{active=false};
+    // All decisions are refreshed from the server, never browser storage.
+  },[finish,returnPath,t]);
+  useEffect(()=>{if(step!=="email"||until<=Date.now())return;const timer=setInterval(()=>{const at=Date.now();setNow(at);if(at>=until)clearInterval(timer);},1000);return()=>clearInterval(timer)},[until,step]);
+  async function emailAction(action:"verify"|"resend"|"restart"){
+    if(locked.current||action==="resend"&&seconds>0)return;locked.current=true;setIsSubmitting(true);setError("");
+    try{
+      const response=await fetch("/api/auth/signup",{method:"POST",headers:{"content-type":"application/json","x-auth-form":"1"},body:JSON.stringify({action,email:normalizeAuthEmail(email),...(action==="verify"?{token:code}:{})})});
+      const result=await response.json();
+      if(!result.success){setError(t(`errors.${["invalid_code","invalid_email","rate_limited"].includes(result.code)?result.code:"unavailable"}`));if(result.retryAfterSeconds){setNow(Date.now());setUntil(Date.now()+result.retryAfterSeconds*1000)}return;}
+      setCode("");
+      if(action==="restart"){setStep("details");setPassword("");setConfirmPassword("");setInfo(t("correctEmail"));return;}
+      if(action==="resend"){setNow(Date.now());setUntil(Date.now()+60000);setInfo(t("resent"));return;}
+      if(result.step==="complete"){finish(result.returnPath);return;}
+      setDestination(result.returnPath);setPhone(result.phone);setAutoPhone(true);setStep("phone");
+    }catch{setError(t("errors.unavailable"))}finally{locked.current=false;setIsSubmitting(false);}
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(locked.current)return;
     setError("");
     setInfo("");
 
@@ -53,6 +80,8 @@ export default function PublicRegisterForm() {
       return;
     }
 
+    const normalizedPhone=parseContactPhone(phone);
+    if(!normalizedPhone){setError(t("errors.invalid_phone"));return;}
     const passwordError = validatePassword(password);
     if (passwordError) {
       setError(passwordError);
@@ -64,64 +93,45 @@ export default function PublicRegisterForm() {
       return;
     }
 
-    setIsSubmitting(true);
+    locked.current=true;setIsSubmitting(true);
 
-    const supabase = createClient();
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          phone,
-          marketing_email_consent: marketingEmailConsent,
-        },
-      },
-    });
-
-    if (signUpError) {
-      setError(
-        isRateLimitError(signUpError)
-          ? AUTH_RATE_LIMIT_RESPONSE
-          : mapRegisterError(signUpError.message),
-      );
-      setIsSubmitting(false);
-      return;
-    }
-
-    const hasSession = Boolean(data.session);
-
-    if (hasSession) {
-      router.push("/account");
-      router.refresh();
-      return;
-    }
-
-    setInfo(
-      "Check your email to confirm your account, then sign in to access your profile.",
-    );
-    setIsSubmitting(false);
+    try {
+      const result = await submitAuthForm("register", {
+        email: normalizeAuthEmail(email), password, locale, fullName, phone:normalizedPhone.number, marketingEmailConsent, returnPath, flow:"unified",
+      });
+      if (!result.success) {
+        setError(result.code==="signup_unavailable"?t("errors.unavailable"):result.code === "account_exists" ? AUTH_GENERIC_SIGNUP_EXISTS_RESPONSE : result.code === "rate_limited" ? AUTH_RATE_LIMIT_RESPONSE : ["invalid_phone","destination","signup_paused","unavailable"].includes(result.code??"") ? t(`errors.${result.code}`) : "Unable to create your account right now.");
+        return;
+      }
+      if(result.nextStep==="email" || result.unified===true){setPassword("");setConfirmPassword("");setStep("email");setMaskedEmail(normalizeAuthEmail(email).replace(/^(.).*(@.*)$/,"$1•••$2"));setNow(Date.now());setUntil(Date.now()+60000);return;}
+      // Never infer completed verification from an unexpected signup response or session flag.
+      console.warn("[AUTH] Signup response does not identify the next verification step");
+      setError(t("errors.unavailable"));
+    } catch { setError("Unable to create your account right now."); }
+    finally { locked.current=false;setIsSubmitting(false); }
   }
 
+  useEffect(()=>{if(error)toast.error(uiText(error),{id:"signup-error"});else toast.dismiss("signup-error");},[error,uiText]);
+  useActionToast(info && uiText(info), "info");
+  const progress=<ol aria-label={t("progress")} className="grid grid-cols-3 gap-2 border-b border-border pb-5 text-[10px] uppercase leading-5 tracking-wide sm:text-xs">{(["details","email","phone"] as const).map((item,i)=><li key={item} aria-current={step===item?"step":undefined} className={step===item?"text-accent":"text-foreground-muted"}><span className="mr-1">{i+1}.</span>{t(item)}</li>)}</ol>;
+  if(step!=="details")return <section className="min-w-0 w-full max-w-xl space-y-6 border border-border bg-surface px-5 py-6 sm:px-7 sm:py-8">{progress}<h1 className="font-display text-3xl uppercase text-foreground">{t(step)}</h1>{step==="phone"?<><PhoneVerification onboarding autoSend={autoPhone} onVerified={()=>finish(destination)}/><p className="text-sm text-foreground-muted">{t("resumePhone")}</p><button type="button" onClick={()=>void emailAction("restart")} disabled={isSubmitting} className="min-h-11 text-sm text-accent">{t("changeEmail")}</button></>:<form className="space-y-5" onSubmit={e=>{e.preventDefault();void emailAction("verify")}}><p className="break-words text-sm text-foreground-secondary">{t("emailDescription",{email:maskedEmail})}</p>{!maskedEmail&&<label className="block text-sm">{ui("m84add5b29527")}<input type="email" autoComplete="email" required value={email} onChange={e=>{setEmail(e.target.value);setError("")}} className="mt-2 min-h-12 w-full border border-border bg-transparent px-3"/></label>}<p id={otpErrorId} className="sr-only">{error}</p><RecoveryCodeInput value={code} onChange={v=>{setCode(v);setError("")}} label={t("code")} invalid={Boolean(error)} errorId={otpErrorId} disabled={isSubmitting}/><button disabled={isSubmitting||code.length!==6} className="min-h-12 w-full bg-accent px-4 text-background disabled:opacity-40">{t(isSubmitting?"loading":"verifyEmail")}</button><p className="text-xs text-foreground-muted">{t("emailExpires")}</p><button type="button" disabled={isSubmitting||seconds>0} onClick={()=>void emailAction("resend")} className="min-h-11 text-sm text-accent disabled:opacity-40">{seconds?t("countdown",{seconds}):t("resend")}</button><button type="button" disabled={isSubmitting} onClick={()=>void emailAction("restart")} className="block min-h-11 text-sm text-foreground-secondary">{t("changeEmail")}</button></form>}<LocaleLink href={returnPath==="/book"?"/login?returnTo=/book":"/login"} className="block text-sm text-accent">{ui("m2f33c3111bd6")}</LocaleLink></section>;
   return (
     <form
       onSubmit={handleSubmit}
-      className="w-full max-w-xl space-y-6 border border-border bg-surface px-5 py-6 sm:px-7 sm:py-8"
+      className="min-w-0 w-full max-w-xl space-y-6 border border-border bg-surface px-5 py-6 sm:px-7 sm:py-8"
     >
+      {progress}
       <div className="space-y-2">
         <p className="font-primary text-xs uppercase tracking-[0.34em] text-foreground-secondary">
-          Register
-        </p>
+          {ui("md672995a1465")}</p>
         <h1 className="font-display text-[clamp(2rem,5vw,3rem)] font-semibold uppercase leading-[0.95] tracking-[-0.04em] text-foreground">
-          Create Your Account
-        </h1>
+          {ui("mc586a432ecf9")}</h1>
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <label className="block space-y-3 sm:col-span-2">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
-            Full Name
-          </span>
+            {ui("m64346b483c0a")}</span>
           <input
             type="text"
             value={fullName}
@@ -134,8 +144,7 @@ export default function PublicRegisterForm() {
 
         <label className="block space-y-3 sm:col-span-2">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
-            Email
-          </span>
+            {ui("m84add5b29527")}</span>
           <input
             type="email"
             value={email}
@@ -146,24 +155,15 @@ export default function PublicRegisterForm() {
           />
         </label>
 
-        <label className="block space-y-3 sm:col-span-2">
+        <div className="block space-y-3 sm:col-span-2">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
-            Phone
-          </span>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            required
-            autoComplete="tel"
-            className="w-full border-0 border-b border-border bg-transparent pb-3 font-primary text-base text-foreground outline-none transition-colors placeholder:text-foreground-muted focus:border-foreground-secondary"
-          />
-        </label>
+            {ui("m77064d526523")}</span>
+          <InternationalPhoneInput value={phone} onChange={setPhone} required />
+        </div>
 
         <label className="block space-y-3">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
-            Password
-          </span>
+            {ui("m8be3c943b160")}</span>
           <input
             type="password"
             value={password}
@@ -176,8 +176,7 @@ export default function PublicRegisterForm() {
 
         <label className="block space-y-3">
           <span className="font-primary text-xs uppercase tracking-[0.24em] text-foreground-secondary">
-            Confirm Password
-          </span>
+            {ui("mc2d404cb7bad")}</span>
           <input
             type="password"
             value={confirmPassword}
@@ -189,24 +188,20 @@ export default function PublicRegisterForm() {
         </label>
       </div>
 
-      {error ? <p className="font-primary text-sm text-error">{error}</p> : null}
-      {info ? (
-        <p className="font-primary text-sm text-foreground-secondary">{info}</p>
-      ) : null}
+
+
       {error === AUTH_GENERIC_SIGNUP_EXISTS_RESPONSE ? (
         <div className="flex flex-col gap-2">
-          <a
-            href="/login"
+          <LocaleLink
+            href={returnPath==="/book"?"/login?returnTo=/book":"/login"}
             className="font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:text-foreground"
           >
-            Go to login →
-          </a>
-          <a
+            {ui("m2f33c3111bd6")}</LocaleLink>
+          <LocaleLink
             href="/forgot-password"
             className="font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:text-foreground"
           >
-            Reset your password →
-          </a>
+            {ui("m201cb71be006")}</LocaleLink>
         </div>
       ) : null}
 
@@ -219,33 +214,31 @@ export default function PublicRegisterForm() {
             className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
           />
           <span className="font-primary text-xs leading-5 text-foreground-muted sm:text-sm">
-            I would like to receive news, offers and promotions from 1200 Hairstudio by email.
-          </span>
+            {ui("mf9c4a06a9b98")}</span>
         </label>
         <p className="pl-7 font-primary text-[11px] leading-5 text-foreground-muted">
-          Optional and separate from account creation. Read our{" "}
+          {ui("m87b4afd90edc")}{" "}
           <Link href="/privacy" className="underline underline-offset-4 transition-colors hover:text-foreground">
-            Privacy Policy
-          </Link>
+            {ui("m9db108ba6b7f")}</Link>
           .
         </p>
       </div>
 
+      <button type="button" onClick={()=>{setStep("email");setMaskedEmail("");setError("")}} className="min-h-11 text-sm text-accent">{t("alreadyCode")}</button>
       <div className="flex flex-col gap-4">
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting||!ready}
           className="inline-flex min-h-12 items-center justify-center border border-border bg-accent px-5 py-3 font-primary text-sm uppercase tracking-[0.18em] text-background transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface disabled:text-foreground-muted"
         >
-          {isSubmitting ? "Creating Account..." : "Register"}
+          {uiText(isSubmitting ? "Creating Account..." : "Create Account")}
         </button>
 
-        <a
-          href="/login"
+        <LocaleLink
+          href={returnPath==="/book"?"/login?returnTo=/book":"/login"}
           className="font-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:text-foreground"
         >
-          Already have an account? Sign in →
-        </a>
+          {ui("m69eec2d91465")}</LocaleLink>
       </div>
     </form>
   );

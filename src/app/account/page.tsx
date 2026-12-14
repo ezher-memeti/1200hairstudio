@@ -1,3 +1,5 @@
+import type { Viewport } from "next";
+import mobileNavigation from "@/components/account/CustomerMobileNavigation.module.css";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import CustomerAccountView from "@/components/account/CustomerAccountView";
@@ -5,14 +7,19 @@ import { getCustomerAppointmentSummaries } from "@/lib/appointments/queries";
 import { ensureCustomerRecord } from "@/lib/auth/customer";
 import { getCurrentZurichDateTime } from "@/lib/public/booking-availability";
 import { getActiveServices } from "@/lib/public/services";
-import { generateUpcomingDateOptions } from "@/lib/public/booking-availability";
+import { getCustomerBookingDates } from "@/lib/booking/horizon";
+import { getLocale } from "next-intl/server";
 import { getBookingSettings } from "@/lib/booking/settings";
 import { getCustomerManagementCapabilities } from "@/lib/booking/policy";
 import { getReceiptsForCustomer } from "@/lib/receipts/server";
 import { getMyLoyaltySummary } from "@/lib/loyalty/customer-summary";
 import { getRecurringBookings } from "@/lib/recurring-bookings/service";
 
-export default async function AccountPage() {
+export const viewport: Viewport = { viewportFit: "cover" };
+
+export default async function AccountPage({ searchParams }: { searchParams?: Promise<{ section?: string; calendar?: string }> }) {
+  const query = await searchParams;
+  const initialTab = query?.section === "calendar" || ["connected","authorization","invalid_state","wrong_account","missing_refresh_token","stale_connection","disabled","forbidden","unauthenticated","provisioning_unknown","calendar_missing","ownership_conflict","unavailable"].includes(query?.calendar ?? "") ? "account" : "overview";
   const customer = await ensureCustomerRecord();
   const currentZurich = getCurrentZurichDateTime();
   const [services, bookingSettings, receipts, loyalty, recurringBookings] = await Promise.all([
@@ -41,20 +48,18 @@ export default async function AccountPage() {
     (first, second) =>
       new Date(second.start_at).getTime() - new Date(first.start_at).getTime(),
   );
-  const bookingDates = generateUpcomingDateOptions(currentZurich.dateKey, {
-    count: 14,
-    horizonDays: bookingSettings.maximumHorizonDays + 1,
-  }).map(({ id, day, date, month }) => ({ id, day, date, month }));
+  const bookingDates = getCustomerBookingDates(bookingSettings, new Date(), await getLocale())
+    .map(({ id, day, date, month }) => ({ id, day, date, month }));
   const bookingCapabilities = Object.fromEntries(
     upcomingAppointments.map((appointment) => [appointment.id, getCustomerManagementCapabilities(appointment, bookingSettings)]),
   );
 
   return (
-    <>
+    <div className={mobileNavigation.page}>
       <Header />
       <main className="bg-background">
         <section className="page-container py-12 sm:py-16 lg:py-20">
-          <CustomerAccountView
+          <CustomerAccountView initialTab={initialTab}
             customer={{
               id: customer.id,
               full_name: customer.full_name,
@@ -77,6 +82,6 @@ export default async function AccountPage() {
         </section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

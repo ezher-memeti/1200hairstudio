@@ -150,7 +150,7 @@ export async function getAdminCustomerDirectory() {
       type: customer.is_registered ? "registered" : "guest",
       full_name: customer.full_name,
       email: customer.email,
-      phone: customer.phone,
+      phone: customer.phone ?? "",
       notes: customer.notes,
       marketing_email_consent: customer.marketing_email_consent,
       marketing_email_consented_at: customer.marketing_email_consented_at,

@@ -94,13 +94,14 @@ function success(section: string): SettingsActionResult {
 export async function saveBusinessSettings(input: BusinessSettings): Promise<SettingsActionResult> {
   try {
     const value: BusinessSettings = {
-      businessName: cleanText(input.businessName), addressLine: cleanText(input.addressLine), postalCode: cleanText(input.postalCode), city: cleanText(input.city), region: cleanText(input.region), country: cleanText(input.country), phone: cleanText(input.phone), email: cleanText(input.email).toLowerCase(), website: cleanText(input.website), timezone: cleanText(input.timezone), currency: "CHF",
+      ownerName: cleanText(input.ownerName ?? ""), uid: cleanText(input.uid ?? ""), businessName: cleanText(input.businessName), addressLine: cleanText(input.addressLine), postalCode: cleanText(input.postalCode), city: cleanText(input.city), region: cleanText(input.region), country: cleanText(input.country), phone: cleanText(input.phone), email: cleanText(input.email).toLowerCase(), website: cleanText(input.website), timezone: cleanText(input.timezone), currency: "CHF",
     };
     if (!value.businessName || !value.addressLine || !value.postalCode || !value.city || !value.country) return { success: false, message: "Complete the required business details." };
     if (!validEmail(value.email)) return { success: false, message: "Enter a valid business email." };
     if (!validUrl(value.website)) return { success: false, message: "Enter a valid website URL." };
     if (!validTimezone(value.timezone)) return { success: false, message: "Select a valid timezone." };
     await updateAdminSetting("business", value);
+    revalidatePath("/", "layout");
     return success("Business");
   } catch (error) { return { success: false, message: toActionError(error).error }; }
 }
@@ -114,6 +115,7 @@ export async function saveBookingSettings(input: BookingSettings): Promise<Setti
     if (input.maximumHorizonDays < 1 || input.maximumHorizonDays > 730) return { success: false, message: "Booking horizon must be between 1 and 730 days." };
     if (input.cancellationCutoffHours < 0 || input.cancellationCutoffHours > 720) return { success: false, message: "Cancellation cutoff must be between 0 and 720 hours." };
     await updateAdminSetting("booking", input);
+    revalidatePath("/", "layout");
     return success("Booking");
   } catch (error) { return { success: false, message: toActionError(error).error }; }
 }
@@ -136,7 +138,7 @@ export async function saveAppointmentReminderSettings(input: AppointmentReminder
       appointment_reminders_enabled: input.enabled,
       appointment_reminder_hours_before: input.hoursBefore,
       appointment_reminder_email_enabled: input.emailEnabled,
-      appointment_reminder_whatsapp_enabled: input.whatsappEnabled,
+      appointment_reminder_whatsapp_enabled: false,
     };
     const { data: existing, error: loadError } = await supabase.from("notification_settings").select("id").limit(1).maybeSingle();
     if (loadError) throw new Error("Unable to load reminder settings.");

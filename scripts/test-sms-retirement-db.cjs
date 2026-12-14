@@ -1,0 +1,39 @@
+// Isolated PostgreSQL only, synthetic records. NEVER load .env/contact hosted DB.
+const fs=require('node:fs'),assert=require('node:assert/strict');const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+(async()=>{const db=new PGlite(),q=async(sql,args=[])=>(await db.query(sql,args)).rows;
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,deleted_at timestamptz);create table profiles(id uuid primary key,role text);create table customers(id uuid primary key,is_registered boolean,phone text,preferred_locale text);create table appointments(id uuid primary key default gen_random_uuid(),customer_id uuid references customers,customer_phone text,guest_phone text,start_at timestamptz,end_at timestamptz,status text default 'confirmed',booking_locale text default 'en',created_at timestamptz default now());`);
+ await db.exec(fs.readFileSync('supabase/migrations/202611250003_auth_form_validation.sql','utf8'));await db.exec(fs.readFileSync('supabase/migrations/202612070001_twilio_sms.sql','utf8'));await db.exec(fs.readFileSync('supabase/migrations/202612080001_sms_development_workflows.sql','utf8'));
+ const owner='00000000-0000-4000-8000-000000000001',customer='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003',phone='+38970123456',hash='a'.repeat(64);
+ await q("insert into profiles values($1,'admin')",[owner]);await q("insert into customers values($1,true,$2,'en'),($3,true,'+41791234567','de')",[customer,phone,other]);await db.exec("update sms_settings set enabled=true,environment='production',delivery_mode='live'");const before=(await q('select to_jsonb(s) value from sms_settings s'))[0].value;
+ const workflow=(await q('select sms_dev_start($1,$2,$3,2) id',[owner,hash,phone]))[0].id;
+ const reserve=async(c=customer,p=phone)=>(await q('select sms_dev_reserve($1,$2,$3) id',[hash,c,p]))[0].id;
+ const insert=async(id,consent=true,c=customer)=>q("insert into appointments(id,customer_id,start_at,end_at,sms_opt_in) values($1,$2,now()+interval '1 day',now()+interval '1 day 30 minutes',$3) returning id",[id,c,consent]);
+ const id=await reserve();await insert(id);const rows=await q('select * from sms_queue where appointment_id=$1',[id]);assert.equal(rows.length,2);assert(rows.every(r=>r.environment==='development:appointments:'+workflow&&r.development_workflow_id===workflow));assert.equal((await q("select * from sms_claim('production','live')")).length,0,'production worker cannot claim test rows even with production settings enabled');
+ assert.deepEqual((await q('select to_jsonb(s) value from sms_settings s'))[0].value,before,'no shared settings changed');
+ await q("select sms_enqueue($1,'confirmation')",[id]);assert.equal((await q('select * from sms_queue where appointment_id=$1',[id])).length,2,'enqueue idempotency');
+ const claim=(await q('select * from sms_dev_claim($1,$2)',[workflow,id]))[0];assert(claim);assert.equal((await q('select sms_current($1,$2) value',[claim.id,claim.claim_token]))[0].value.phone,phone);
+ assert.equal((await q('select sms_authorize_dispatch($1,$2,$3,2) value',[claim.id,claim.claim_token,phone]))[0].value,'authorized');await q('select sms_finish($1,$2,$3)',[claim.id,claim.claim_token,JSON.stringify({sid:'SM'+'1'.repeat(32),status:'QUEUED'})]);
+ await q("select sms_apply_status($1,$2,'DELIVERED',null,2,-0.12,'USD')",[claim.id,'SM'+'1'.repeat(32)]); assert.equal(Number((await q('select actual_price from sms_queue where id=$1',[claim.id]))[0].actual_price),0.12); // Defense in depth at the status persistence boundary.
+ await q("update appointments set start_at=start_at+interval '1 hour' where id=$1",[id]);assert.equal((await q("select * from sms_queue where appointment_id=$1 and kind='rescheduled' and status='PENDING'",[id])).length,1);assert.equal((await q("select * from sms_queue where appointment_id=$1 and kind='reminder' and status='PENDING'",[id])).length,1);
+ // Move only the synthetic test reminder to due for the local worker assertion.
+ await q("update sms_queue set scheduled_at=now()-interval '10 seconds' where appointment_id=$1 and kind='reminder' and status='PENDING'",[id]);const due=(await q('select * from sms_dev_claim($1,$2)',[workflow,id]));assert(due.some(r=>r.kind==='reminder'));
+ await q("update appointments set status='cancelled' where id=$1",[id]);for(const r of due)assert.equal((await q('select sms_current($1,$2) value',[r.id,r.claim_token]))[0].value,null,'cancelled/rescheduled in-flight reminder is ineligible');assert.equal((await q("select * from sms_queue where appointment_id=$1 and kind='cancelled' and status='PENDING'",[id])).length,1);
+ const noConsent=await reserve();await insert(noConsent,false);assert.equal((await q('select * from sms_queue where appointment_id=$1',[noConsent])).length,0);
+ const changed=await reserve();await q('update customers set phone=$1 where id=$2',['+41791234567',customer]);await assert.rejects(insert(changed),'changed recipient cannot consume reservation');await q('update customers set phone=$1 where id=$2',[phone,customer]);
+ await assert.rejects(reserve(),'workflow appointment cap');await assert.rejects(q('select sms_dev_reserve($1,$2,$3)',[hash,customer,'+41791234567']),'unrelated allowlisted phone is not this workflow');
+ // Unmarked appointment at the same authorized number remains production-only.
+ const normal=(await q("insert into appointments(customer_id,start_at,end_at,sms_opt_in) values($1,now()+interval '2 days',now()+interval '2 days 30 minutes',true) returning id",[customer]))[0].id;assert((await q('select * from sms_queue where appointment_id=$1',[normal])).every(r=>r.environment==='production'));
+ await q('select sms_dev_revoke($1,$2)',[workflow,owner]);assert.equal((await q('select * from sms_dev_claim($1)',[workflow])).length,0);assert.equal((await q("select * from sms_queue where development_workflow_id=$1 and status='PENDING'",[workflow])).length,0);
+ // Expired test IDs must never escape into normal production delivery.
+ await q("update appointments set status='confirmed',start_at=start_at+interval '1 hour' where id=$1",[id]);assert.equal((await q("select * from sms_queue where appointment_id=$1 and environment='production'",[id])).length,0);
+
+ await db.exec(fs.readFileSync('supabase/migrations/202612080002_sms_automatic_production.sql','utf8'));
+ assert.equal((await q("select count(*)::int n from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'sms_dev_%'"))[0].n,0);
+ assert.equal((await q('select enabled from sms_development_workflows where id=$1',[workflow]))[0].enabled,false);
+ await q("update appointments set start_at=start_at+interval '1 hour' where id=$1",[id]);await q("select sms_enqueue($1,'confirmation')",[id]);
+ assert.equal((await q("select * from sms_queue where appointment_id=$1 and environment='production'",[id])).length,0,'retired test appointments never become production');
+ const ordinary=(await q("insert into appointments(customer_id,start_at,end_at,sms_opt_in) values($1,now()+interval '2 days',now()+interval '2 days 30 minutes',true) returning id",[customer]))[0].id;
+ assert.equal((await q("select count(*)::int n from sms_queue where appointment_id=$1 and environment='production'",[ordinary]))[0].n,2,'normal production insert needs no reservation');
+ assert.deepEqual((await q('select to_jsonb(s) value from sms_settings s'))[0].value,before,'retirement leaves settings unchanged');
+ await db.close();console.log('PASS incremental SMS retirement after previously applied development schema: stop workflows, cancel pending, preserve records/grants/costs and permanent test exclusions; ordinary production booking proceeds. In-memory only.');
+})().catch(e=>{console.error(e);process.exitCode=1});

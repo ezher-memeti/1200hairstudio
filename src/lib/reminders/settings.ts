@@ -25,7 +25,7 @@ export function normalizeAppointmentReminderSettings(row: Record<string, unknown
     enabled: row?.appointment_reminders_enabled === true,
     hoursBefore: Number.isInteger(hours) && hours >= 1 && hours <= 720 ? hours : 2,
     emailEnabled: row?.appointment_reminder_email_enabled !== false,
-    whatsappEnabled: row?.appointment_reminder_whatsapp_enabled === true,
+    whatsappEnabled: false, // Retired channel; SMS has its own independent settings.
   };
 }
 

@@ -1,0 +1,35 @@
+.root {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--background);
+  transition: border-color 150ms;
+}
+.fields:focus-within { border-color: var(--accent); }
+.country { min-width: 0; border-inline-end: 1px solid var(--border); }
+.number {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.number:disabled { opacity: .6; cursor: not-allowed; }
+@container (max-width: 319px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .country { width: 7rem; max-width: 100%; border-inline-end: 0; }
+  .number { border-block-start: 1px solid var(--border); }
+}
+@media (prefers-reduced-motion: reduce) { .fields { transition: none; } }

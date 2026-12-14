@@ -1,0 +1,58 @@
+// All SDK/database/HTTP/cookie boundaries are synthetic. No email/SMS or hosted accounts.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript');
+function load(file,mocks){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(n=>n in mocks?mocks[n]:n==='server-only'?{}:n.startsWith('@/')?load('src/'+n.slice(2)+'.ts',mocks):n.startsWith('.')?load(path.resolve(path.dirname(file),n+'.ts'),mocks):require(n),m,m.exports);return m.exports;}
+(async()=>{
+const uid='00000000-0000-4000-8000-000000000001',email='synthetic@example.invalid';let user=null,pending=null,state={required:true,phone:'+41791234567',returnPath:'/book'},wait=0,providerError=null,verifiedUser={id:uid,email,email_confirmed_at:'2026-01-01'},cookies=0,resends=0,verifies=0,adoptions=0;
+const db={rpc:async(name,args)=>{assert.equal(name,'signup_email_budget');assert.match(args.p_email,/^[a-f0-9]{64}$/);return{data:wait,error:null}},auth:{admin:{getUserById:async()=>({data:{user:{id:uid,email}},error:null})}}};
+process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic-private';
+const formHelpers={'@/lib/auth/form-handler':{authReply:(body,status=200)=>Response.json(body,{status}),authRequestHash:()=>({client:'a'.repeat(64),email:'b'.repeat(64)}),parseAuthRequest:async r=>{if(r.headers.get('x-auth-form')!=='1')throw Error('forbidden');return r.json()}}};
+const mocks={...formHelpers,'next/headers':{cookies:async()=>({set(){cookies++}})},'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user},error:null}),setSession:async()=>{adoptions++;return{error:null}},signOut:async()=>({error:null})}})},'./recovery-session':{recoveryClient:()=>({auth:{verifyOtp:async body=>{verifies++;assert.equal(body.type,'signup');assert.equal(body.token,'012345');return{data:{session:providerError?null:{access_token:'synthetic',refresh_token:'synthetic'}},error:providerError}},resend:async body=>{resends++;assert.equal(body.type,'signup');return{error:providerError}},getUser:async()=>({data:{user:verifiedUser},error:null})}})},'./signup-state':{signupState:async()=>state,signupReturnPath:v=>v==='/book'?v:'/account'},'./signup-progress':{pendingSignup:async()=>pending,signupCookie:()=> 'synthetic-cookie',signupConfiguration:async()=>({signup_otp_enabled:true})}};
+const handler=load('src/lib/auth/signup-handler.ts',mocks).signupRequest;
+const req=(body)=>new Request('http://localhost/api/auth/signup',body?{method:'POST',headers:{'content-type':'application/json','x-auth-form':'1'},body:JSON.stringify(body)}:{});
+assert.equal((await(await handler(req())).json()).step,'details');pending={user_id:uid};assert.equal((await(await handler(req())).json()).step,'email');user={id:uid,email,email_confirmed_at:'2026-01-01'};assert.equal((await(await handler(req())).json()).step,'phone');state.required=false;assert.equal((await(await handler(req())).json()).step,'complete');state.required=true;user=null;
+assert.equal((await handler(req({action:'verify',token:'12345'}))).status,400);assert.equal(verifies,0);
+let result=await(await handler(req({action:'verify',token:'012345'}))).json();assert.equal(result.step,'phone');assert.equal(adoptions,1);assert.equal(resends,0,'verification never resends email');
+for(const code of ['otp_expired','otp_disabled']){providerError={code};assert.equal((await(await handler(req({action:'verify',token:'012345'}))).json()).code,'invalid_code');}providerError=null;
+verifiedUser={...verifiedUser,id:'another-user'};assert.equal((await handler(req({action:'verify',token:'012345'}))).status,403);assert.equal(adoptions,1);verifiedUser.id=uid;
+wait=60;assert.equal((await handler(req({action:'resend'}))).status,429);assert.equal(resends,0);wait=0;assert.equal((await handler(req({action:'resend'}))).status,200);assert.equal(resends,1);assert.equal((await handler(req({action:'restart'}))).status,200);assert.equal(cookies,1);
+const safePath=load('src/lib/auth/signup-state.ts',{}).signupReturnPath;
+for(const value of ['/book','/en/book','/de/book'])assert.equal(safePath(value),'/book');
+for(const value of ['https://evil.invalid','//evil.invalid','/book?next=https://evil.invalid','/admin','/en/account'])assert.equal(safePath(value),'/account');
+// Strict country-plan validation, no hardcoded country lengths.
+const parse=load('src/lib/phone.ts',{}).parseContactPhone;
+for(const n of ['+41791234567','079 123 45 67','+38971123456','0038971123456'])assert(parse(n),n);
+for(const n of ['+4179','+417912345678901234','+41+41791234567','+41abc791234567','+38971','+4179000000000000'])assert.equal(parse(n),null,n);
+assert.equal(parse('071123456','MK').number,'+38971123456');
+// Opaque resume cookie security; the database stores only its hash, never a code/password.
+let cookieValue=null,cookieOptions=null,progressPayload=null;
+const progressDB={from(){const q={update:p=>{progressPayload=p;return q},eq(){return q},select(){return q},gt(){return q},then:resolve=>resolve({data:[{user_id:uid}],error:null}),maybeSingle:async()=>({data:{user_id:uid},error:null})};return q}};
+const progress=load('src/lib/auth/signup-progress.ts',{'next/headers':{cookies:async()=>({set:(name,value,options)=>{cookieValue=value;cookieOptions={name,...options}},get:()=>({value:cookieValue})})},'@/lib/supabase/admin':{createAdminClient:()=>progressDB}});
+await progress.rememberSignup(new Request('https://1200hairstudio.ch/api/auth/register'),uid);assert.equal(cookieOptions.name,'__Host-1200-signup');assert.equal(cookieOptions.httpOnly,true);assert.equal(cookieOptions.secure,true);assert.equal(cookieOptions.sameSite,'lax');assert.equal(cookieOptions.path,'/');assert.equal(cookieOptions.maxAge,604800);assert.equal(progressPayload.resume_hash,progress.signupHash(cookieValue));assert(!JSON.stringify(progressPayload).includes(cookieValue));assert.equal((await progress.pendingSignup(new Request('https://1200hairstudio.ch/api/auth/signup'))).user_id,uid);
+const sms=load('src/lib/sms/core.ts',{}).smsSegments;const template=fs.readFileSync('supabase/config.toml','utf8').split('[auth.sms]')[1].match(/template = "([^"]+)"/)[1].replace('{{ .Code }}','012345');assert.deepEqual({encoding:sms(template).encoding,segments:sms(template).segments},{encoding:'GSM-7',segments:1});
+// Actual registration handler in unified mode: native email signup only, strict pre-send validation.
+let signupCalls=0,remembered=0,paused=false,existing=false,autoConfirm=false,unifiedEnabled=true;
+const registration=load('src/lib/auth/form-handler.ts',{
+'@/lib/auth/signup-state':{signupReturnPath:v=>v==='/book'?v:'/account'},
+ '@/lib/auth/signup-progress':{signupConfiguration:async()=>({signup_otp_enabled:unifiedEnabled,signup_paused:paused,enabled:true,mk_test_phones:[]}),rememberSignup:async(r,id)=>{assert.equal(id,uid);remembered++}},
+ '@/lib/supabase/admin':{createAdminClient:()=>({rpc:async name=>({data:name==='consume_auth_form_budget'?0:existing,error:null})})},
+ '@/lib/supabase/server':{createClient:async()=>{throw Error('Unified signup must use stateless native signup')}},
+ './recovery-session':{recoveryClient:()=>({auth:{signUp:async args=>{signupCalls++;assert.equal(args.options.data.phone,'+41791234567');assert.equal(args.options.data.signup_return_path,'/book');return{data:{user:{id:uid,identities:[{id:uid}]},session:autoConfirm?{access_token:'synthetic'}:null},error:null}}}})}
+}).handleAuthForm;
+const details={email,locale:'en',fullName:'Synthetic User',phone:'079 123 45 67',password:'SyntheticPassword123!',marketingEmailConsent:false,returnPath:'/book',flow:'unified'};
+const signupReq=body=>new Request('http://localhost/api/auth/register',{method:'POST',headers:{origin:'http://localhost','content-type':'application/json','x-auth-form':'1'},body:JSON.stringify({...details,...body})});
+const accepted=await(await registration(signupReq({}),'register')).json();assert.equal(accepted.unified,true);assert.equal(accepted.nextStep,'email');assert.equal(accepted.hasSession,false,'confirmation-required null session is success, not a login failure');assert.equal(signupCalls,1);assert.equal(remembered,1);
+unifiedEnabled=false;const savedWarn=console.warn;let diagnostic;console.warn=(message,fields)=>{diagnostic={message,...fields}};try{const inactive=await registration(signupReq({}),'register');assert.equal(inactive.status,503);assert.equal((await inactive.json()).code,'signup_unavailable');assert.equal(signupCalls,1,'disabled unified flow cannot send email or create an unenrolled account');assert.equal(remembered,1);assert.equal(diagnostic.message,'[AUTH] Unified signup rejected: activation disabled');assert(!JSON.stringify(diagnostic).includes(email));assert(!JSON.stringify(diagnostic).includes(details.phone));assert(!JSON.stringify(diagnostic).includes(details.password));}finally{console.warn=savedWarn;unifiedEnabled=true;}
+
+assert.equal((await registration(signupReq({phone:'+4179'}),'register')).status,400);assert.equal((await registration(signupReq({phone:'+493012345678'}),'register')).status,400);assert.equal(signupCalls,1);
+paused=true;assert.equal((await registration(signupReq({}),'register')).status,503);paused=false;autoConfirm=true;assert.equal((await registration(signupReq({}),'register')).status,503);assert.equal(remembered,1,'auto-confirmed signup is rejected');
+// Real initial-send handler logic: one persisted claim, no automatic retry after failure.
+let claimed=false,paid=0;const nativeUser={id:uid,email,email_confirmed_at:'2026-01-01',phone:null,phone_confirmed_at:null,user_metadata:{phone:'+41791234567'}};
+const nativeDb={from(){const q={select(){return q},eq(){return q},update(){return Promise.resolve({error:null})},maybeSingle:async()=>({data:{enabled:true,mk_test_phones:[]},error:null})};return q},rpc:async name=>name==='phone_verification_budget'?{data:{code:'ok'},error:null}:{data:claimed?false:(claimed=true),error:null}};
+const nativeClient={from(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{role:'customer'},error:null})};return q},auth:{getUser:async()=>({data:{user:nativeUser},error:null}),updateUser:async()=>{paid++;return{error:{code:'sms_send_failed'}}}}};
+const phone=load('src/lib/auth/phone/handler.ts',{'@/lib/auth/signup-state':{signupState:async()=>({required:true})},'@/lib/supabase/admin':{createAdminClient:()=>nativeDb},'@/lib/supabase/server':{createClient:async()=>nativeClient}}).phoneVerificationRequest;
+// Chainable update represents only candidate progress, never the OTP.
+nativeDb.from=()=>{const q={select(){return q},eq(){return q},update(){return q},then(resolve){resolve({error:null})},maybeSingle:async()=>({data:{enabled:true,mk_test_phones:[]},error:null})};return q};
+const send=()=>new Request('http://localhost/api/account/phone-verification',{method:'POST',headers:{origin:'http://localhost','content-type':'application/json','x-phone-verification':'1'},body:JSON.stringify({action:'send',phone:'+41791234567',initial:true})});
+assert.equal((await phone(send())).status,503);assert.equal((await(await phone(send())).json()).code,'initial_skipped');assert.equal(paid,1);
+console.log('PASS unified signup mocked handlers: authoritative resume, email-code session ownership, invalid/expired codes, budget/resend failures, safe correction, native initial SMS claim/replay including failure, and numbering-plan validation. No real messages.');
+})().catch(e=>{console.error(e);process.exitCode=1});

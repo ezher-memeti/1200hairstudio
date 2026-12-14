@@ -159,7 +159,7 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+additional_redirect_urls = ["https://127.0.0.1:3000", "http://127.0.0.1:3000/de/login", "http://127.0.0.1:3000/en/login", "http://localhost:3000/de/login", "http://localhost:3000/en/login", "http://127.0.0.1:3000/de/reset-password", "http://127.0.0.1:3000/en/reset-password", "http://localhost:3000/de/reset-password", "http://localhost:3000/en/reset-password"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -230,7 +230,7 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -242,10 +242,15 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Local email content only. Hosted templates require separate Dashboard approval.
+# Signup confirmation and SMTP settings are unchanged. Local recovery redirects are listed above.
+[auth.email.template.confirmation]
+subject = '{{ if eq .Data.preferred_locale "en" }}Your verification code | 1200 Hairstudio{{ else }}Dein Bestätigungscode | 1200 Hairstudio{{ end }}'
+content_path = "./supabase/templates/auth/confirm-signup.html"
+
+[auth.email.template.recovery]
+subject = '{{ if eq .Data.preferred_locale "en" }}Your recovery code | 1200 Hairstudio{{ else }}Dein Bestätigungscode | 1200 Hairstudio{{ end }}'
+content_path = "./supabase/templates/auth/reset-password.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
@@ -257,11 +262,12 @@ otp_expiry = 3600
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # Template for sending OTP to users
-template = "Your code is {{ .Code }}"
+template = "1200 HAIRSTUDIO: {{ .Code }}. Code expires in 5 minutes. Code gilt 5 Minuten."
+# Native SMS length/expiry: set sms_otp_length=6 and sms_otp_exp=300 in hosted Auth configuration.
 # Controls the minimum amount of time that must pass before sending another sms otp.
-max_frequency = "5s"
+max_frequency = "60s"
 
 # Use pre-defined map of phone number to OTP for testing.
 # [auth.sms.test_otp]
@@ -307,8 +313,9 @@ verify_enabled = false
 enroll_enabled = false
 verify_enabled = false
 otp_length = 6
-template = "Your code is {{ .Code }}"
-max_frequency = "5s"
+template = "1200 HAIRSTUDIO: {{ .Code }}. Code expires in 5 minutes. Code gilt 5 Minuten."
+# Native SMS length/expiry: set sms_otp_length=6 and sms_otp_exp=300 in hosted Auth configuration.
+max_frequency = "60s"
 
 # Configure MFA via WebAuthn
 # [auth.mfa.web_authn]

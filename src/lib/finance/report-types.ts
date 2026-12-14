@@ -1,3 +1,4 @@
+import type { TwilioExpense } from "@/lib/twilio-finance/model";
 export type FinancialReportPeriodType = "daily" | "weekly" | "monthly" | "yearly" | "custom";
 export type FinancialReportGrouping = "day" | "month";
 
@@ -49,6 +50,8 @@ export const FINANCIAL_REPORT_SECTIONS: Array<{ title: string; columns: Array<{ 
 
 export type FinancialReportSnapshot = {
   version: 1 | 2;
+  communicationExpense?: TwilioExpense;
+  operating?: {netSalesChf?:string;expensesChf:string|null;netIncomeChf:string|null;margin:string|null};
   businessName: string;
   address: [string, string];
   periodType: FinancialReportPeriodType;
