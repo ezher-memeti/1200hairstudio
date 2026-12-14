@@ -143,3 +143,19 @@ export async function generateReceiptPdf(receipt: ReceiptRecord) {
   page.drawText("Vielen Dank für Ihren Besuch.", { x: 60, y: 210, size: 12, font: regular, color: rgb(0.25, 0.23, 0.2) });
   return document.save();
 }
+
+/** Bounded customer receipt read: ownership is enforced by the joined appointment. */
+export async function getCustomerReceiptPage(customerId: string, request: import("@/lib/pagination").PageRequest) {
+  const { readPage } = await import("@/lib/pagination/query");
+  const { pageRange } = await import("@/lib/pagination");
+  const supabase = createAdminClient();
+  const result = await readPage<ReceiptRecord>(request, page => supabase.from("receipts").select("*,appointments!inner(customer_id)", { count: "exact" }).eq("appointments.customer_id", customerId).order("issued_at", { ascending: false }).order("id", { ascending: false }).range(...pageRange({ ...request, page })));
+  return { ...result, items: result.items.map(item => { const { appointments: _ownership, ...receipt } = item as ReceiptRecord & { appointments?: unknown }; return receipt; }) };
+}
+export async function getCustomerReceiptsForAppointments(customerId: string, appointmentIds: string[]) {
+  if (!appointmentIds.length) return [] as ReceiptRecord[];
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.from("receipts").select("*,appointments!inner(customer_id)").eq("appointments.customer_id", customerId).in("appointment_id", appointmentIds);
+  if (error) throw new Error("Unable to load receipts.");
+  return (data ?? []).map(({ appointments: _ownership, ...receipt }) => receipt) as ReceiptRecord[];
+}

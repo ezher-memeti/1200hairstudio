@@ -91,6 +91,7 @@ export type MarketingRecipientPreview = {
 };
 
 export type MarketingCampaignDetail = MarketingCampaign & {
+  recipientPage?: { page: number; pageSize: number; total: number };
   template_name: string;
   sent_count: number;
   failed_count: number;

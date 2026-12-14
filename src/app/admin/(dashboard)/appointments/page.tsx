@@ -1,8 +1,11 @@
+import Pagination from "@/components/shared/Pagination";
+import { parsePage } from "@/lib/pagination";
 import AdminAppointmentsView from "@/components/admin/AdminAppointmentsView";
 import { getUtcIsoForZurichDateTime } from "@/lib/appointments/availability";
 import { requireAdminUser } from "@/lib/auth/customer";
 import {
   getAdminAppointmentsInRange,
+  getAdminAppointmentListPage,
   getAdminBusinessHours,
   getAdminCustomerOptions,
   getAvailabilityExceptionsInRange,
@@ -10,10 +13,13 @@ import {
 import { getActiveServices } from "@/lib/public/services";
 import { getAdminFinancePromotions, getAppointmentFinanceSummaries, getAppointmentReceipts } from "@/lib/finance/queries";
 import { getRuntimeSettings } from "@/lib/admin/runtime-settings";
-import { getRecurringBookings } from "@/lib/recurring-bookings/service";
+import { getRecurringBookingPage } from "@/lib/recurring-bookings/service";
 import { getAppointmentSaleLinks } from "@/lib/sales/server";
 
 type SearchParams = {
+  rc_page?: string; rc_pageSize?: string; rh_page?: string; rh_pageSize?: string;
+  page?: string;
+  pageSize?: string;
   view?: string;
   date?: string;
   new?: string;
@@ -74,8 +80,9 @@ export default async function AdminAppointmentsPage({
   const rangeStart = view === "day" ? selectedDate : weekStart;
   const rangeEnd = view === "day" ? selectedDate : weekEnd;
 
-  const [appointments, businessHours, exceptions, customers, services, promotions, runtimeSettings, recurringBookings] = await Promise.all([
-    getAdminAppointmentsInRange(
+  const appointmentPage = view === "list" ? await getAdminAppointmentListPage(getUtcIsoForZurichDateTime(rangeStart, "00:00"), getUtcIsoForZurichDateTime(addDays(rangeEnd, 1), "00:00"), parsePage(resolvedSearchParams)) : null;
+  const [appointments, businessHours, exceptions, customers, services, promotions, runtimeSettings, recurringCurrent, recurringHistory] = await Promise.all([
+    appointmentPage ? Promise.resolve(appointmentPage.items) : getAdminAppointmentsInRange(
       getUtcIsoForZurichDateTime(rangeStart, "00:00"),
       getUtcIsoForZurichDateTime(addDays(rangeEnd, 1), "00:00"),
     ),
@@ -85,7 +92,8 @@ export default async function AdminAppointmentsPage({
     getActiveServices(),
     getAdminFinancePromotions(),
     getRuntimeSettings(),
-    getRecurringBookings(),
+    getRecurringBookingPage(undefined, parsePage(resolvedSearchParams, "rc_"), false),
+    getRecurringBookingPage(undefined, parsePage(resolvedSearchParams, "rh_"), true),
   ]);
   const appointmentIds = appointments.map((appointment) => appointment.id);
   const [financeSummaries, receipts, sales] = await Promise.all([
@@ -95,7 +103,7 @@ export default async function AdminAppointmentsPage({
   ]);
 
   return (
-    <AdminAppointmentsView
+    <><AdminAppointmentsView
       view={view}
       selectedDate={selectedDate}
       appointments={appointments}
@@ -108,8 +116,8 @@ export default async function AdminAppointmentsPage({
       promotions={promotions}
       receipts={receipts}
       enabledPaymentMethods={runtimeSettings.finance.enabledPaymentMethods}
-      recurringBookings={recurringBookings}
+      recurringBookings={[...recurringCurrent.items, ...recurringHistory.items]} recurringPages={{ current: recurringCurrent, history: recurringHistory }}
       sales={sales}
-    />
+    />{appointmentPage ? <Pagination {...appointmentPage}/> : null}</>
   );
 }

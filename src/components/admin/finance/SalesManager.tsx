@@ -16,14 +16,14 @@ import type { PaymentMethodSetting } from "@/lib/admin/settings";
 import type { SaleListItem } from "@/lib/sales/types";
 import { displayDate,formatMoney } from "./shared";
 
-export default function SalesManager({sales,enabledPaymentMethods}:{sales:SaleListItem[];enabledPaymentMethods:PaymentMethodSetting[]}){
+export default function SalesManager({sales,enabledPaymentMethods,linkedSale}:{sales:SaleListItem[];enabledPaymentMethods:PaymentMethodSetting[];linkedSale?:SaleListItem|null}){
   const { formatMoney, displayDate } = useFinanceFormatters();
 
   const uiText = useUiText();
 
   const ui = useTranslations("ui");
 
- const router=useRouter();const searchParams=useSearchParams();const initialSale=sales.find((sale)=>sale.id===searchParams.get("saleId"))??null;const initialRefundable=initialSale?Math.max(0,initialSale.paymentBreakdown.reduce((sum,item)=>sum+item.amount,0)-initialSale.refunded):0;const [selected,setSelected]=useState<SaleListItem|null>(initialSale);const [refund,setRefund]=useState(searchParams.get("refund")==="1"&&initialRefundable>0);const [refundAmount,setRefundAmount]=useState(initialRefundable>0&&searchParams.get("refund")==="1"?initialRefundable.toFixed(2):"");const [method,setMethod]=useState<PaymentMethodSetting>(enabledPaymentMethods[0]??"cash");const [note,setNote]=useState("");const [feedback,setFeedback]=useState("");const [pending,startTransition]=useTransition();
+ const router=useRouter();const searchParams=useSearchParams();const initialSale=linkedSale??sales.find((sale)=>sale.id===searchParams.get("saleId"))??null;const initialRefundable=initialSale?Math.max(0,initialSale.paymentBreakdown.reduce((sum,item)=>sum+item.amount,0)-initialSale.refunded):0;const [selected,setSelected]=useState<SaleListItem|null>(initialSale);const [refund,setRefund]=useState(searchParams.get("refund")==="1"&&initialRefundable>0);const [refundAmount,setRefundAmount]=useState(initialRefundable>0&&searchParams.get("refund")==="1"?initialRefundable.toFixed(2):"");const [method,setMethod]=useState<PaymentMethodSetting>(enabledPaymentMethods[0]??"cash");const [note,setNote]=useState("");const [feedback,setFeedback]=useState("");const [pending,startTransition]=useTransition();
  const refundable=selected?Math.max(0,selected.paymentBreakdown.reduce((sum,item)=>sum+item.amount,0)-selected.refunded):0;
  function submitRefund(){if(!selected)return;startTransition(async()=>{const result=await refundSale({saleId:selected.id,amount:Number(refundAmount),paymentMethod:method,note});if(result.error){setFeedback(result.error);return;}toast.success(ui("mc0ae8f6ea841"));setRefund(false);setSelected(null);router.refresh();});}
  useActionToast(feedback && uiText(feedback), "error");

@@ -48,6 +48,7 @@
     "test:sms-appointments": "node scripts/test-sms-appointment-controls.cjs && node scripts/test-email-safety.cjs",
     "test:sms-appointments-ui": "node scripts/test-sms-appointment-browser.cjs",
     "test:sms-management": "node scripts/test-sms-management-links.cjs && node scripts/test-sms-management-pipeline.cjs",
+    "test:dropdown-keyboard-ui": "node scripts/test-select-position.cjs && node scripts/test-dropdown-keyboard-browser.cjs",
     "test:dropdowns-ui": "node scripts/test-dropdowns-browser.cjs",
     "test:phone": "node scripts/test-phone-presentation.cjs",
     "test:booking-horizon": "node scripts/test-booking-horizon.cjs",
@@ -57,7 +58,10 @@
     "test:native-phone": "node scripts/test-native-phone.cjs && node scripts/test-native-phone-db.cjs && node scripts/test-native-phone-upgrade.cjs",
     "test:native-phone-ui": "node scripts/test-native-phone-browser.cjs",
     "test:signup": "node scripts/test-unified-signup.cjs && node scripts/test-unified-signup-access.cjs && node scripts/test-unified-signup-db.cjs",
-    "test:signup-ui": "node scripts/test-unified-signup-browser.cjs"
+    "test:signup-ui": "node scripts/test-unified-signup-browser.cjs",
+    "test:pagination": "node scripts/test-pagination.cjs && node scripts/test-dashboard-pagination.cjs",
+    "test:pagination-ui": "node scripts/test-pagination-browser.cjs && node scripts/test-dashboard-pagination-browser.cjs",
+    "test:pagination-db": "node scripts/test-dashboard-pagination-db.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

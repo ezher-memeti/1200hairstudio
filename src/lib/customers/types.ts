@@ -31,6 +31,8 @@ export type AdminCustomerAppointment = {
 };
 
 export type AdminCustomerDirectoryEntry = {
+  insights?: ReturnType<typeof import("./status").getCustomerInsights<AdminCustomerAppointment>>;
+  statistics?: { totalBookings: number; completedVisits: number; upcomingCount: number; cancellations: number; noShows: number; lastVisit: AdminCustomerAppointment | null; nextVisit: AdminCustomerAppointment | null; favoriteService: string | null };
   id: string;
   type: AdminCustomerType;
   full_name: string;

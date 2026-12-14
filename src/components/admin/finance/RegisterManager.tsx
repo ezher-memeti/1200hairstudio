@@ -1,4 +1,9 @@
 "use client";
+import Pagination from "@/components/shared/Pagination";
+import { loadRegisterActivity } from "@/app/actions/register-history";
+import type { PageResult } from "@/lib/pagination";
+import type { RegisterActivityItem } from "@/lib/register/types";
+import { useSearchParams } from "next/navigation";
 import { toast } from "@/lib/notifications/toast";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 
@@ -14,8 +19,8 @@ import { useUiText } from "@/i18n/use-ui-text";
 import { useTranslations } from "next-intl";
 
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter,usePathname } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 import { X } from "lucide-react";
 import {
@@ -146,6 +151,9 @@ function RegisterOverview({ detail }: { detail: RegisterSessionDetail }) {
 function RegisterActivity({ detail }: { detail: RegisterSessionDetail }) {
   const { formatMoney, displayDate } = useFinanceFormatters();
 
+  const t = useTranslations("pagination");
+  const [request,setRequest]=useState({page:1,pageSize:20}),[result,setResult]=useState<PageResult<RegisterActivityItem>|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
+  useEffect(()=>{let active=true;setLoading(true);setError(false);void loadRegisterActivity(detail.session.id,request.page,request.pageSize).then(value=>{if(active)setResult(value);}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[detail.session.id,detail.session.updated_at,request,retry]);
   const interfaceLocale = useInterfaceLocale();
   const displayText = (value: string) => interfaceText(interfaceLocale, value);
 
@@ -154,8 +162,10 @@ function RegisterActivity({ detail }: { detail: RegisterSessionDetail }) {
   const ui = useTranslations("ui");
 
   return (
-    <div className="divide-y divide-border">
-      {detail.activity.map((item) => (
+    <div className="divide-y divide-border" aria-busy={loading}>
+      {loading ? <p role="status" className="py-4 text-sm text-foreground-muted">{t("loading")}</p> : null}
+      {error ? <button type="button" className="min-h-11 text-error" onClick={()=>setRetry(n=>n+1)}>{t("loadError")} {t("retry")}</button> : null}
+      {(result?.items ?? []).map((item) => (
         <article key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-3 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto]">
           <time className="text-xs text-foreground-muted">{localTime(item.at, locale)}</time>
           <div className="min-w-0">
@@ -175,6 +185,7 @@ function RegisterActivity({ detail }: { detail: RegisterSessionDetail }) {
           </span>
         </article>
       ))}
+      {result ? <Pagination {...result} loading={loading} onChange={(page,pageSize)=>setRequest({page,pageSize})}/> : null}
     </div>
   );
 }
@@ -189,7 +200,7 @@ function DetailView({ detail }: { detail: RegisterSessionDetail }) {
     <>
       <div className={`grid ${detail.session.status === "closed" ? "grid-cols-3" : "grid-cols-2"} border border-border bg-background p-1`}>
         {(["overview", "activity", ...(detail.session.status === "closed" ? ["report" as const] : [])] as const).map((item) => (
-          <button key={item} type="button" onClick={() => setTab(item)} className={`min-h-11 px-4 text-[10px] uppercase tracking-[0.18em] ${tab === item ? "bg-accent text-background" : "text-foreground-secondary"}`}>{uiText(item)}</button>
+          <button key={item} type="button" onClick={() => setTab(item)} className={`min-h-11 px-4 text-[10px] uppercase tracking-[0.18em] ${tab === item ? "bg-accent text-background" : "text-foreground-secondary"}`}>{uiText(item === "overview" ? "Overview" : item === "activity" ? "Activity" : "Report")}</button>
         ))}
       </div>
       <div className="mt-5">{tab === "overview" ? <RegisterOverview detail={detail} /> : tab === "activity" ? <RegisterActivity detail={detail} /> : <div className="grid gap-3 sm:grid-cols-3"><a href={`/api/admin/register-sessions/${detail.session.id}/report?locale=${locale}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center border border-border px-4 text-xs uppercase tracking-[0.14em] text-foreground-secondary">{ui("m52bc93f4eb9a")}</a><a href={`/api/admin/register-sessions/${detail.session.id}/report?locale=${locale}&format=pdf`} className="inline-flex min-h-11 items-center justify-center border border-border px-4 text-xs uppercase tracking-[0.14em] text-foreground-secondary">{ui("m98e5ef062b2a")}</a><a href={`/api/admin/register-sessions/${detail.session.id}/report?locale=${locale}&format=print`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center border border-accent/60 px-4 text-xs uppercase tracking-[0.14em] text-accent">{ui("m5b221e9c2a45")}</a></div>}</div>
@@ -271,27 +282,26 @@ export default function RegisterManager({ data }: { data: RegisterPageData }) {
 
   const ui = useTranslations("ui");
 
+  const router=useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [historyFrom, setHistoryFrom] = useState("");
-  const [historyTo, setHistoryTo] = useState("");
-  const [historyStatus, setHistoryStatus] = useState<"all" | "balanced" | "discrepancy">("all");
-  const [historyAdmin, setHistoryAdmin] = useState("");
-  const current = data.current;
-  const history = useMemo(() => data.history.filter((detail) => {
-    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(detail.session.opened_at));
-    if (historyFrom && date < historyFrom) return false;
-    if (historyTo && date > historyTo) return false;
-    if (historyAdmin && !detail.openedByLabel.toLowerCase().includes(historyAdmin.toLowerCase())) return false;
-    const discrepancy = (detail.session.difference ?? 0) !== 0;
-    return historyStatus === "all" || (historyStatus === "discrepancy" ? discrepancy : !discrepancy);
-  }), [data.history, historyAdmin, historyFrom, historyStatus, historyTo]);
+  const params=useSearchParams(),pathname=usePathname(),key=params.toString(),latest=useRef(key);
+  const [historyAdmin,setHistoryAdminDraft]=useState(data.filters?.admin??"");
+  const pendingAdmin=useRef<string|null>(null);
+  const adminTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  useEffect(()=>{latest.current=key;const value=data.filters?.admin??"";if(pendingAdmin.current!==null&&pendingAdmin.current!==value)return;pendingAdmin.current=null;if(adminTimer.current)clearTimeout(adminTimer.current);setHistoryAdminDraft(value);},[key,data.filters?.admin]);
+  useEffect(()=>{const back=()=>{pendingAdmin.current=null;if(adminTimer.current)clearTimeout(adminTimer.current);setHistoryAdminDraft(new URLSearchParams(window.location.search).get("admin")??"");};window.addEventListener("popstate",back);return()=>window.removeEventListener("popstate",back);},[]);
+  useEffect(()=>()=>{if(adminTimer.current)clearTimeout(adminTimer.current);},[]);
+  const historyFrom=data.filters?.from??"",historyTo=data.filters?.to??"",historyStatus=data.filters?.status??"all";
+  function update(key:string,value:string){const next=new URLSearchParams(latest.current);next.set(key,value);next.delete("page");latest.current=next.toString();router.push(`${pathname}?${next}`,{scroll:false});}
+  const setHistoryFrom=(v:string)=>update("from",v),setHistoryTo=(v:string)=>update("to",v),setHistoryAdmin=(v:string)=>{pendingAdmin.current=v;setHistoryAdminDraft(v);if(adminTimer.current)clearTimeout(adminTimer.current);adminTimer.current=setTimeout(()=>update("admin",v),250);},setHistoryStatus=(v:string)=>update("status",v);
+  const current=data.current,history=data.history;
 
   return (
     <div className="space-y-8">
       <section className="border border-border bg-surface">
         <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
           <div><p className="text-[10px] uppercase tracking-[0.2em] text-foreground-muted">{ui("maf6aa7d50c3b")}</p><h2 className="mt-2 font-admin-display text-3xl uppercase text-foreground">{uiText(current ? "Register Open" : "Register is closed")}</h2></div>
-          {!current ? <button type="button" onClick={() => setDialog({ type: "open", previous: data.history[0] ?? null })} className="min-h-12 bg-accent px-6 text-xs uppercase tracking-[0.18em] text-background">{ui("md60d20b9427b")}</button> : <span className="w-fit border border-emerald-500/40 px-3 py-2 text-[10px] uppercase tracking-[0.2em] text-emerald-300">{ui("mcf9b77061f7b")}</span>}
+          {!current ? <button type="button" onClick={() => setDialog({ type: "open", previous: data.previousClosed ?? data.history[0] ?? null })} className="min-h-12 bg-accent px-6 text-xs uppercase tracking-[0.18em] text-background">{ui("md60d20b9427b")}</button> : <span className="w-fit border border-emerald-500/40 px-3 py-2 text-[10px] uppercase tracking-[0.2em] text-emerald-300">{ui("mcf9b77061f7b")}</span>}
         </div>
         {current ? <div className="p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><div><p className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{ui("m8562d432f046")}</p><p className="mt-2 font-admin-display text-3xl text-accent">{formatMoney(current.expectedCash)}</p></div><div><p className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{ui("mc4f1f5b1d49f")}</p><p className="mt-2 text-sm text-foreground">{displayDate(current.session.opened_at)}</p></div><div><p className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{ui("m9e2e4dc58a0b")}</p><p className="mt-2 text-sm text-foreground">{current.openedByLabel}</p></div><div><p className="text-[10px] uppercase tracking-[0.16em] text-foreground-muted">{ui("m37010478f307")}</p><p className="mt-2 text-sm text-foreground">{formatMoney(current.session.opening_cash)}</p></div></div><div className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"><button type="button" onClick={() => setDialog({ type: "view", session: current })} className="min-h-11 border border-border px-4 text-xs uppercase tracking-[0.14em] text-foreground-secondary">{ui("m69bd4ef9fbd0")}</button><button type="button" onClick={() => setDialog({ type: "deposit", session: current })} className="min-h-11 border border-border px-4 text-xs uppercase tracking-[0.14em] text-foreground-secondary">{ui("me7b0b317a6e8")}</button><button type="button" onClick={() => setDialog({ type: "withdrawal", session: current })} className="min-h-11 border border-border px-4 text-xs uppercase tracking-[0.14em] text-foreground-secondary">{ui("m730e3730d072")}</button><button type="button" onClick={() => setDialog({ type: "close", session: current })} className="min-h-11 border border-accent/60 px-4 text-xs uppercase tracking-[0.14em] text-accent">{ui("m61eec5d1c736")}</button></div></div> : <div className="p-5 text-sm leading-6 text-foreground-muted sm:p-6">{ui("m1a8bc7543bb9")}</div>}
       </section>
@@ -319,6 +329,7 @@ export default function RegisterManager({ data }: { data: RegisterPageData }) {
           {!history.length ? <div className="border border-border bg-surface p-8 text-center text-sm text-foreground-muted">{ui("m814dedb4885e")}</div> : null}
         </div>
       </section>
+      {data.historyPage ? <Pagination {...data.historyPage}/> : null}
       {dialog ? <RegisterDialog key={`${dialog.type}-${"session" in dialog ? dialog.session.session.id : "new"}`} dialog={dialog} onClose={() => setDialog(null)} /> : null}
     </div>
   );

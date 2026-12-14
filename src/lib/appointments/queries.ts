@@ -276,3 +276,46 @@ export async function getAdminCustomerOptions() {
       phone: phone ?? "",
     })) as AdminCustomerOption[];
 }
+
+/** Customer ID is resolved by the authenticated account page, never from URL input. */
+export async function getCustomerAppointmentPage(customerId: string, services: ServiceRecord[], request: import("@/lib/pagination").PageRequest, filter: "upcoming" | "past" | "cancelled", now: string) {
+  const { readPage } = await import("@/lib/pagination/query");
+  const { pageRange } = await import("@/lib/pagination");
+  const supabase = await createClient();
+  const result = await readPage<AppointmentRecord>(request, page => {
+    let query = supabase.from("appointments").select("*", { count: "exact" }).eq("customer_id", customerId);
+    if (filter === "upcoming") query = query.eq("status", "confirmed").gt("end_at", now);
+    else if (filter === "cancelled") query = query.eq("status", "cancelled");
+    else query = query.neq("status", "cancelled").or(`status.neq.confirmed,end_at.lte.${now}`);
+    return query.order("start_at", { ascending: filter === "upcoming" }).order("id", { ascending: filter === "upcoming" }).range(...pageRange({ ...request, page }));
+  });
+  const names = new Map(services.map(service => [service.id, service.name]));
+  return { ...result, items: result.items.map(item => formatAppointmentSummary(withoutManagementSecret(item), names.get(item.service_id) ?? "Service", getCustomerSummaryDayStart(now))) };
+}
+
+export async function getCustomerOverviewAppointments(customerId: string, services: ServiceRecord[], now: string) {
+  const supabase = await createClient();
+  const [upcoming, past, completed] = await Promise.all([
+    supabase.from("appointments").select("*").eq("customer_id", customerId).eq("status", "confirmed").gt("end_at", now).order("start_at").order("id").limit(1),
+    supabase.from("appointments").select("*").eq("customer_id", customerId).or(`status.neq.confirmed,end_at.lte.${now}`).order("start_at", { ascending: false }).order("id", { ascending: false }).limit(3),
+    supabase.from("appointments").select("*").eq("customer_id", customerId).eq("status", "completed").order("start_at", { ascending: false }).order("id", { ascending: false }).limit(1),
+  ]);
+  if (upcoming.error || past.error || completed.error) throw new Error("Unable to load appointment overview.");
+  const names = new Map(services.map(service => [service.id, service.name]));
+  const format = (rows: AppointmentRecord[]) => rows.map(item => formatAppointmentSummary(withoutManagementSecret(item), names.get(item.service_id) ?? "Service", getCustomerSummaryDayStart(now)));
+  return { upcoming: format(upcoming.data ?? []), past: format(past.data ?? []), completed: format(completed.data ?? [])[0] ?? null };
+}
+
+export async function getAdminAppointmentListPage(startIso: string, endIso: string, request: import("@/lib/pagination").PageRequest) {
+  const { readPage } = await import("@/lib/pagination/query");
+  const { pageRange } = await import("@/lib/pagination");
+  const { requireAdminUser } = await import("@/lib/auth/customer");
+  const { supabase } = await requireAdminUser();
+  const result = await readPage<AppointmentRecord>(request, page => supabase.from("appointments").select("*", { count: "exact" }).gte("start_at", startIso).lt("start_at", endIso).order("start_at").order("id").range(...pageRange({ ...request, page })));
+  return { ...result, items: await enrichAdminAppointments(supabase, result.items.map(withoutManagementSecret)) };
+}
+
+function getCustomerSummaryDayStart(now: string) {
+  const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
+  return Date.parse(getUtcIsoForZurichDateTime(dateKey, "00:00"));
+}

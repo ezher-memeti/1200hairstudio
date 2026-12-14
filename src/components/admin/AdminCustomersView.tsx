@@ -1,4 +1,8 @@
 "use client";
+import Pagination from "@/components/shared/Pagination";
+import CustomerWorkspaceHistory, { CustomerWorkspaceRecurring } from "@/components/admin/CustomerWorkspaceHistory";
+import { useSearchParams } from "next/navigation";
+import type { DirectoryPage, DirectoryFilters } from "@/lib/customers/pagination";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import VerifiedPhoneStatus from "@/components/admin/VerifiedPhoneStatus";
 import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
@@ -12,8 +16,8 @@ import { useUiText } from "@/i18n/use-ui-text";
 import { useTranslations } from "next-intl";
 
 
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter, usePathname } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 import {
   ChevronDown,
@@ -42,11 +46,13 @@ import {
 import { getMarketingConsentStatus } from "@/lib/customers/marketing-consent";
 import AdminSelect from "@/components/admin/AdminSelect";
 import CustomersNavigation from "@/components/admin/CustomersNavigation";
-import RecurringBookingManager from "@/components/recurring-bookings/RecurringBookingManager";
 import type { RecurringBookingRecord } from "@/lib/recurring-bookings/types";
 
 type Props = {
   initialCustomerId?: string;
+  directoryPage?: DirectoryPage;
+  initialFilters?: DirectoryFilters;
+  linkedCustomer?: AdminCustomerDirectoryEntry | null;
   customers: AdminCustomerDirectoryEntry[];
   activeServices: { id: string; name: string; sourceName?: string }[];
   recurringBookings: RecurringBookingRecord[];
@@ -90,6 +96,7 @@ function getCustomerTypeLabel(type: AdminCustomerDirectoryEntry["type"]) {
 }
 
 function getCustomerMetrics(customer: AdminCustomerDirectoryEntry) {
+  if (customer.insights) return { visits: customer.insights.completedVisits, cancellations: customer.insights.cancelledAppointments, noShows: customer.insights.noShows };
   return customer.appointment_history.reduce(
     (metrics, appointment) => {
       if (appointment.status === "completed") {
@@ -109,10 +116,11 @@ function getCustomerStatusDetails(
   customer: AdminCustomerDirectoryEntry,
   nowTimestamp: number,
 ) {
-  return getCustomerInsights(customer, new Date(nowTimestamp));
+  return customer.insights ?? getCustomerInsights(customer, new Date(nowTimestamp));
 }
 
 function getCustomerStatistics(customer: AdminCustomerDirectoryEntry, nowTimestamp: number) {
+  if (customer.statistics) return { ...customer.statistics, history: [] as AdminCustomerAppointment[], upcomingAppointments: [] as AdminCustomerAppointment[] };
   const appointments = customer.appointment_history
     .slice()
     .sort((first, second) => toTimestamp(second.start_at)! - toTimestamp(first.start_at)!);
@@ -209,44 +217,6 @@ function formatActivityDate(value: string, locale: string = "de") {
   }).format(new Date(value));
 }
 
-function getCustomerActivity(customer: AdminCustomerDirectoryEntry) {
-  const activity = [
-    {
-      id: `customer-${customer.id}`,
-      timestamp: customer.created_at,
-      title: "Customer created",
-      detail: getCustomerTypeLabel(customer.type),
-    },
-  ];
-
-  customer.appointment_history.forEach((appointment) => {
-    activity.push({
-      id: `booked-${appointment.id}`,
-      timestamp: appointment.created_at,
-      title: "Appointment booked",
-      detail: appointment.service_name,
-    });
-
-    if (["completed", "cancelled", "no_show"].includes(appointment.status)) {
-      activity.push({
-        id: `status-${appointment.id}`,
-        timestamp: appointment.start_at,
-        title:
-          appointment.status === "completed"
-            ? "Appointment completed"
-            : appointment.status === "cancelled"
-              ? "Appointment cancelled"
-              : "Appointment marked no-show",
-        detail: appointment.service_name,
-      });
-    }
-  });
-
-  return activity.sort(
-    (first, second) => new Date(second.timestamp).getTime() - new Date(first.timestamp).getTime(),
-  );
-}
-
 function formatCustomerSince(createdAt: string, locale: string = "de") {
   return new Intl.DateTimeFormat(intlLocale(locale), {
     timeZone: "Europe/Zurich",
@@ -273,7 +243,7 @@ function getEmailStatusClasses(status: CustomerEmailLog["status"]) {
   return "border-amber-500/30 bg-amber-500/10 text-amber-200";
 }
 
-export default function AdminCustomersView({ customers, activeServices, recurringBookings, loyaltySummaries, todayIso, initialCustomerId }: Props) {
+export default function AdminCustomersView({ customers, activeServices, recurringBookings, loyaltySummaries, todayIso, initialCustomerId, directoryPage, initialFilters, linkedCustomer }: Props) {
   const locale = useLocale();
 
   const uiText = useUiText();
@@ -281,24 +251,35 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
   const ui = useTranslations("ui");
 
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<FilterMode>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | CustomerStatus>("all");
-  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>("all");
-  const [recencyFilter, setRecencyFilter] = useState<RecencyFilter>("all");
-  const [visitFilter, setVisitFilter] = useState<VisitFilter>("all");
-  const [noShowFilter, setNoShowFilter] = useState<NoShowFilter>("all");
-  const [favoriteServiceFilter, setFavoriteServiceFilter] = useState("all");
-  const [sort, setSort] = useState<SortMode>("name");
+  const searchParams = useSearchParams(), pathname = usePathname();
+  const [query, setQueryDraft] = useState(initialFilters?.query ?? "");
+  const filter = (initialFilters?.filter ?? "all") as FilterMode;
+  const statusFilter = (initialFilters?.statusFilter ?? "all") as "all"|CustomerStatus;
+  const appointmentFilter = (initialFilters?.appointmentFilter ?? "all") as AppointmentFilter;
+  const recencyFilter = (initialFilters?.recencyFilter ?? "all") as RecencyFilter;
+  const visitFilter = (initialFilters?.visitFilter ?? "all") as VisitFilter;
+  const noShowFilter = (initialFilters?.noShowFilter ?? "all") as NoShowFilter;
+  const favoriteServiceFilter = initialFilters?.favoriteServiceFilter ?? "all";
+  const sort = (initialFilters?.sort ?? "name") as SortMode;
+  const [filterPending,startFilterTransition] = useTransition();
+  const pendingSearch = useRef<string|null>(null);
+  const searchKey = searchParams.toString(), latestQuery = useRef(searchKey), searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(()=>{latestQuery.current=searchKey;const value=initialFilters?.query??"";if(pendingSearch.current!==null&&pendingSearch.current!==value)return;pendingSearch.current=null;if(searchTimer.current)clearTimeout(searchTimer.current);setQueryDraft(value);},[searchKey,initialFilters?.query]);
+  useEffect(()=>{const back=()=>{pendingSearch.current=null;if(searchTimer.current)clearTimeout(searchTimer.current);setQueryDraft(new URLSearchParams(window.location.search).get("query")??"");};window.addEventListener("popstate",back);return()=>window.removeEventListener("popstate",back);},[]);
+  useEffect(()=>()=>{if(searchTimer.current)clearTimeout(searchTimer.current);},[]);
+  function updateFilters(values: Record<string,string>) { const params=new URLSearchParams(latestQuery.current);Object.entries(values).forEach(([key,value])=>params.set(key,value));params.delete("page");latestQuery.current=params.toString();startFilterTransition(()=>router.push(`${pathname}?${params}`,{scroll:false})); }
+  function setQuery(value:string) { pendingSearch.current=value;setQueryDraft(value);if(searchTimer.current)clearTimeout(searchTimer.current);searchTimer.current=setTimeout(()=>updateFilters({query:value}),250); }
+  const setFilter=(value:FilterMode)=>updateFilters({filter:value}),setStatusFilter=(value:"all"|CustomerStatus)=>updateFilters({statusFilter:value}),setAppointmentFilter=(value:AppointmentFilter)=>updateFilters({appointmentFilter:value}),setRecencyFilter=(value:RecencyFilter)=>updateFilters({recencyFilter:value}),setVisitFilter=(value:VisitFilter)=>updateFilters({visitFilter:value}),setNoShowFilter=(value:NoShowFilter)=>updateFilters({noShowFilter:value}),setFavoriteServiceFilter=(value:string)=>updateFilters({favoriteServiceFilter:value}),setSort=(value:SortMode)=>updateFilters({sort:value});
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(() => customers.some(customer => customer.id === initialCustomerId) ? initialCustomerId! : null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(() => initialCustomerId && (customers.some(customer => customer.id === initialCustomerId) || linkedCustomer?.id === initialCustomerId) ? initialCustomerId : null);
   useEffect(() => {
-    if (initialCustomerId && customers.some(customer => customer.id === initialCustomerId)) setSelectedCustomerId(initialCustomerId);
-  }, [initialCustomerId, customers]);
+    if (initialCustomerId && (customers.some(customer => customer.id === initialCustomerId) || linkedCustomer?.id === initialCustomerId)) setSelectedCustomerId(initialCustomerId);
+  }, [initialCustomerId, customers, linkedCustomer]);
   const [isEditing, setIsEditing] = useState(false);
   const [editFeedback, setEditFeedback] = useState("");
   const [localCustomers, setLocalCustomers] = useState(customers);
+  useEffect(()=>{setLocalCustomers(customers);},[customers]);
   const [editForm, setEditForm] = useState<EditFormState>({
     fullName: "",
     email: "",
@@ -308,8 +289,8 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
   const [notesDraft, setNotesDraft] = useState("");
   const [notesFeedback, setNotesFeedback] = useState("");
   const [isActionsOpen, setIsActionsOpen] = useState(false);
-  const [showAllHistory, setShowAllHistory] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<CustomerWorkspaceTab>("overview");
+  const [emailRequest,setEmailRequest]=useState({page:1,pageSize:20});
   const [emailLogs, setEmailLogs] = useState<CustomerEmailLog[]>([]);
   const [emailLogTotal, setEmailLogTotal] = useState(0);
   const [emailLogError, setEmailLogError] = useState("");
@@ -322,19 +303,10 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
   const todayTimestamp = useMemo(() => new Date(todayIso).getTime(), [todayIso]);
 
   const selectedCustomer =
-    localCustomers.find((customer) => customer.id === selectedCustomerId) ?? null;
+    localCustomers.find((customer) => customer.id === selectedCustomerId) ?? (linkedCustomer?.id === selectedCustomerId ? linkedCustomer : null);
   const selectedStatistics = selectedCustomer
     ? getCustomerStatistics(selectedCustomer, todayTimestamp)
     : null;
-  const selectedRecurringBookings = selectedCustomer ? recurringBookings.filter((series) => series.customer_id === selectedCustomer.id) : [];
-  const selectedActivity = selectedCustomer ? [
-    ...getCustomerActivity(selectedCustomer),
-    ...selectedRecurringBookings.flatMap((series) => [
-      { id: `series-created-${series.id}`, timestamp: series.created_at, title: "Regular booking created", detail: series.service_name ?? "Service" },
-      ...(series.cancelled_at ? [{ id: `series-removed-${series.id}`, timestamp: series.cancelled_at, title: "Regular booking removed", detail: series.service_name ?? "Service" }] : []),
-      ...(series.paused_at ? [{ id: `series-paused-${series.id}`, timestamp: series.paused_at, title: "Regular booking paused", detail: series.service_name ?? "Service" }] : []),
-    ]),
-  ].sort((first, second) => new Date(second.timestamp).getTime() - new Date(first.timestamp).getTime()) : [];
   const selectedStatus = selectedCustomer
     ? getCustomerStatusDetails(selectedCustomer, todayTimestamp)
     : null;
@@ -360,44 +332,14 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
     };
   }, [selectedCustomer]);
 
-  useEffect(() => {
-    if (workspaceTab !== "emails" || !selectedCustomer || emailLogsLoadedFor === selectedCustomer.id || isEmailLogsLoading) return;
-    let cancelled = false;
-    setIsEmailLogsLoading(true);
-    setEmailLogError("");
-    void (async () => {
-      try {
-        const result = await getAdminCustomerEmailLogs({ customerId: selectedCustomer.id });
-        if (cancelled) return;
-        setEmailLogs(result.logs ?? []);
-        setEmailLogTotal(result.total);
-        setEmailLogError(result.error ?? "");
-        setEmailLogsLoadedFor(selectedCustomer.id);
-      } catch (error) {
-        if (!cancelled) setEmailLogError(error instanceof Error ? error.message : "Unable to load email history.");
-      } finally {
-        if (!cancelled) setIsEmailLogsLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [workspaceTab, selectedCustomer, emailLogsLoadedFor, isEmailLogsLoading]);
-
-  async function loadMoreEmailLogs() {
-    if (!selectedCustomer || isEmailLogsLoading) return;
-    setIsEmailLogsLoading(true);
-    try {
-      const result = await getAdminCustomerEmailLogs({ customerId: selectedCustomer.id, offset: emailLogs.length });
-      setEmailLogs((current) => [...current, ...(result.logs ?? [])]);
-      setEmailLogTotal(result.total);
-      setEmailLogError(result.error ?? "");
-    } catch (error) {
-      setEmailLogError(error instanceof Error ? error.message : "Unable to load more email history.");
-    } finally {
-      setIsEmailLogsLoading(false);
-    }
-  }
+  const emailCustomerId=selectedCustomer?.id;
+  const emailKey=`${emailCustomerId}:${emailRequest.page}:${emailRequest.pageSize}`;
+  useEffect(()=>{if(workspaceTab!=="emails"||!emailCustomerId)return;let active=true;setIsEmailLogsLoading(true);setEmailLogError("");
+    void getAdminCustomerEmailLogs({customerId:emailCustomerId,offset:(emailRequest.page-1)*emailRequest.pageSize,limit:emailRequest.pageSize}).then(result=>{if(!active)return;const last=Math.max(1,Math.ceil(result.total/emailRequest.pageSize));if(emailRequest.page>last){setEmailRequest(r=>({...r,page:last}));return;}setEmailLogs(result.logs??[]);setEmailLogTotal(result.total);setEmailLogError(result.error??"");setEmailLogsLoadedFor(emailKey);}).catch(()=>{if(active)setEmailLogError("Unable to load email history.");}).finally(()=>{if(active)setIsEmailLogsLoading(false);});return()=>{active=false;};
+  },[workspaceTab,emailCustomerId,emailRequest,emailKey]);
 
   const filteredCustomers = useMemo(() => {
+    if (directoryPage) return localCustomers;
     const normalizedQuery = query.trim().toLowerCase();
     const items = localCustomers.filter((customer) => {
       const insights = getCustomerStatusDetails(customer, todayTimestamp);
@@ -457,7 +399,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
     });
 
     return items;
-  }, [appointmentFilter, favoriteServiceFilter, filter, localCustomers, noShowFilter, query, recencyFilter, sort, statusFilter, todayTimestamp, visitFilter]);
+  }, [appointmentFilter, favoriteServiceFilter, filter, localCustomers, noShowFilter, query, recencyFilter, sort, statusFilter, todayTimestamp, visitFilter, directoryPage]);
 
   const activeFilterChips = [
     filter !== "all" ? { key: "type", label: getCustomerTypeLabel(filter), clear: () => setFilter("all") } : null,
@@ -470,16 +412,12 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
   ].filter((chip): chip is { key: string; label: string; clear: () => void } => Boolean(chip));
 
   function clearAllFilters() {
-    setFilter("all");
-    setStatusFilter("all");
-    setAppointmentFilter("all");
-    setRecencyFilter("all");
-    setVisitFilter("all");
-    setNoShowFilter("all");
-    setFavoriteServiceFilter("all");
+    pendingSearch.current=null;if(searchTimer.current)clearTimeout(searchTimer.current);setQueryDraft("");
+    updateFilters({query:"",filter:"all",statusFilter:"all",appointmentFilter:"all",recencyFilter:"all",visitFilter:"all",noShowFilter:"all",favoriteServiceFilter:"all",sort:"name"});
   }
 
   const summary = useMemo(() => {
+    if (directoryPage) return directoryPage.summary;
     const monthPrefix = getZurichDateKeyFromIso(todayIso).slice(0, 7);
     const totalCustomers = filteredCustomers.length;
     const withUpcoming = filteredCustomers.filter((customer) => {
@@ -495,7 +433,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
       withUpcoming,
       newThisMonth,
     };
-  }, [filteredCustomers, todayIso, todayTimestamp]);
+  }, [filteredCustomers, todayIso, todayTimestamp, directoryPage]);
 
   function openCustomer(customer: AdminCustomerDirectoryEntry) {
     setSelectedCustomerId(customer.id);
@@ -505,8 +443,8 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
     setNotesDraft(customer.notes ?? "");
     setNotesFeedback("");
     setIsActionsOpen(false);
-    setShowAllHistory(false);
     setWorkspaceTab("overview");
+    setEmailRequest({page:1,pageSize:20});
     setEmailLogs([]);
     setEmailLogTotal(0);
     setEmailLogError("");
@@ -521,11 +459,13 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
 
   function closeCustomer() {
     setSelectedCustomerId(null);
+    if(searchParams.has("customerId")){const params=new URLSearchParams(searchParams.toString());params.delete("customerId");latestQuery.current=params.toString();router.replace(`${pathname}?${params}`,{scroll:false});}
     setIsEditing(false);
     setEditFeedback("");
     setIsEditingNotes(false);
     setNotesFeedback("");
     setIsActionsOpen(false);
+    setEmailRequest({page:1,pageSize:20});
     setEmailLogs([]);
     setEmailLogTotal(0);
     setEmailLogError("");
@@ -696,7 +636,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
           <AdminSelect label={ui("mc0fb3cb7a6b5")} value={visitFilter} onChange={(value) => setVisitFilter(value as VisitFilter)} options={[{ value: "all", label: "All" }, { value: "0_1", label: "0-1" }, { value: "2_4", label: "2-4" }, { value: "5_plus", label: "5+" }]} />
           <AdminSelect label={ui("ma0a1e52e5784")} value={noShowFilter} onChange={(value) => setNoShowFilter(value as NoShowFilter)} options={[{ value: "all", label: "All" }, { value: "1", label: "1+" }, { value: "2", label: "2+" }, { value: "3", label: "3+" }]} />
           <AdminSelect label={ui("mb8d0ec004385")} value={favoriteServiceFilter} onChange={setFavoriteServiceFilter} options={[{ value: "all", label: "All active services" }, ...activeServices.map((service) => ({ value: service.sourceName ?? service.name, label: service.name, localize: false }))]} searchable={activeServices.length > 8} className="sm:col-span-2" />
-        </div><div className="mt-5 flex gap-3"><button type="button" onClick={() => setIsFilterOpen(false)} className="inline-flex min-h-11 flex-1 items-center justify-center bg-accent px-4 font-admin-primary text-xs uppercase tracking-[0.16em] text-background">{ui("md97d1ee339e4")}{" "}{uiText(filteredCustomers.length)} {" "}{ui("m035eae60290f")}</button><button type="button" onClick={clearAllFilters} className="inline-flex min-h-11 items-center justify-center border border-border px-4 font-admin-primary text-xs uppercase tracking-[0.16em] text-foreground-secondary">{ui("m719ea396ad92")}</button></div></div></div> : null}
+        </div><div className="mt-5 flex gap-3"><button type="button" onClick={() => setIsFilterOpen(false)} className="inline-flex min-h-11 flex-1 items-center justify-center bg-accent px-4 font-admin-primary text-xs uppercase tracking-[0.16em] text-background">{ui("md97d1ee339e4")}{" "}{uiText(directoryPage?.total ?? filteredCustomers.length)} {" "}{ui("m035eae60290f")}</button><button type="button" onClick={clearAllFilters} className="inline-flex min-h-11 items-center justify-center border border-border px-4 font-admin-primary text-xs uppercase tracking-[0.16em] text-foreground-secondary">{ui("m719ea396ad92")}</button></div></div></div> : null}
       </div>
 
       <div className="border border-border bg-surface">
@@ -783,6 +723,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
         {filteredCustomers.length === 0 ? <div className="px-5 py-12 text-center"><p className="font-admin-primary text-sm text-foreground-secondary">{ui("m7e12991dcc57")}</p></div> : null}
       </div>
 
+      {directoryPage ? <Pagination {...directoryPage} loading={filterPending}/> : null}
       {selectedCustomer ? (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background/85 p-0 backdrop-blur-md sm:p-4">
           <button type="button" className="absolute inset-0 cursor-default" aria-label={ui("m910776c07547")} onClick={closeCustomer} />
@@ -806,7 +747,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <Link href={getCreateAppointmentLink(selectedCustomer)} className="inline-flex min-h-11 flex-1 items-center justify-center border border-border bg-accent px-4 font-admin-primary text-xs uppercase tracking-[0.17em] text-background transition-colors hover:bg-accent-hover sm:flex-none">{ui("md51ed9d80399")}</Link>
+                  <Link href={getCreateAppointmentLink(selectedCustomer)} className="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap border border-border bg-accent px-4 font-admin-primary text-xs uppercase tracking-[0.17em] text-background transition-colors hover:bg-accent-hover sm:flex-none">{ui("md51ed9d80399")}</Link>
                   <div className="relative">
                       <button type="button" onClick={() => setIsActionsOpen((current) => !current)} className="inline-flex min-h-11 items-center justify-center gap-2 border border-border px-4 font-admin-primary text-xs uppercase tracking-[0.17em] text-foreground-secondary transition-colors hover:bg-background hover:text-foreground">{ui("mc3cd636a585b")}{" "}<ChevronDown size={14} /></button>
                       {isActionsOpen ? (
@@ -824,7 +765,7 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
 
             <nav className="shrink-0 overflow-x-auto border-b border-border bg-surface px-4 sm:px-6 lg:px-8" aria-label={ui("m0160a01c9414")}>
               <div className="flex min-w-max gap-7">
-                {([['overview','Overview'],['appointments','Appointments'],['regular','Regular Booking'],['emails','Emails'],['activity','Activity'],['notes','Notes']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setWorkspaceTab(value)} className={`min-h-12 border-b-2 font-admin-primary text-[10px] uppercase tracking-[0.18em] transition-colors ${workspaceTab === value ? "border-accent text-accent" : "border-transparent text-foreground-muted hover:text-foreground"}`}>{uiText(label)}</button>)}
+                {([['overview','Overview'],['appointments','Appointments'],['regular','Regular Booking'],['emails','Emails'],['activity','Activity'],['notes','Notes']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setWorkspaceTab(value)} className={`min-h-12 shrink-0 whitespace-nowrap border-b-2 font-admin-primary text-[10px] uppercase tracking-[0.18em] transition-colors ${workspaceTab === value ? "border-accent text-accent" : "border-transparent text-foreground-muted hover:text-foreground"}`}>{uiText(label)}</button>)}
               </div>
             </nav>
 
@@ -841,13 +782,13 @@ export default function AdminCustomersView({ customers, activeServices, recurrin
                 <section className="border border-border bg-background/35 p-4 sm:p-5"><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("me0c534a05742")}</p>{(() => { const status = getMarketingConsentStatus(selectedCustomer); return <><span className={`mt-4 inline-flex border px-3 py-2 text-[10px] uppercase tracking-[.16em] ${status === "subscribed" ? "border-emerald-500/30 text-emerald-200" : "border-border text-foreground-muted"}`}>{uiText(status.replace("_"," "))}</span><p className="mt-3 text-xs text-foreground-muted">{ui("ma63f4699c530")}</p></>; })()}</section>
               </div> : null}
 
-              {workspaceTab === "appointments" ? <div className="space-y-7"><section><div className="flex items-center justify-between border-b border-border pb-3"><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("m0ea26fe6adb4")}</p><span className="text-xs text-accent">{selectedStatistics?.upcomingCount ?? 0}</span></div><div className="divide-y divide-border">{selectedStatistics?.upcomingAppointments.map((appointment) => <Link key={appointment.id} href={getAppointmentLink(appointment)} className="group grid min-h-16 gap-2 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center"><p className="text-sm">{formatDateForLocale(appointment.start_at, locale)} · {appointment.time_label}</p><p className="text-sm text-foreground-secondary">{appointment.service_name}</p><span className={`w-fit border px-2 py-1 text-[9px] uppercase ${getStatusClasses(appointment.status)}`}>{uiText(formatStatusLabel(appointment.status))}</span><ChevronRight size={15} className="hidden text-foreground-muted sm:block"/></Link>)}{!selectedStatistics?.upcomingCount ? <p className="py-8 text-sm text-foreground-muted">{ui("mf4c0d03283a2")}</p> : null}</div></section><section><div className="flex items-center justify-between border-b border-border pb-3"><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("mf9c5a4421377")}</p><span className="text-xs text-foreground-muted">{selectedStatistics?.history.length ?? 0}</span></div><div className="divide-y divide-border">{(showAllHistory ? selectedStatistics?.history : selectedStatistics?.history.slice(0,8))?.map((appointment) => <Link key={appointment.id} href={getAppointmentLink(appointment)} className="group grid min-h-16 gap-2 py-4 sm:grid-cols-[1fr_1fr_auto_auto_auto] sm:items-center"><p className="text-sm">{formatDateForLocale(appointment.start_at, locale)} · {appointment.time_label}</p><p className="text-sm text-foreground-secondary">{appointment.service_name}</p><span className={`w-fit border px-2 py-1 text-[9px] uppercase ${getStatusClasses(appointment.status)}`}>{uiText(formatStatusLabel(appointment.status))}</span><span className="text-xs text-foreground-muted">{getDurationLabel(appointment)}</span><ChevronRight size={15} className="hidden text-foreground-muted sm:block"/></Link>)}{!selectedStatistics?.history.length ? <p className="py-8 text-sm text-foreground-muted">{ui("m41fc33ce269b")}</p> : null}</div>{(selectedStatistics?.history.length ?? 0) > 8 ? <button onClick={() => setShowAllHistory((value) => !value)} className="mt-4 min-h-11 border border-border px-4 text-[10px] uppercase tracking-[.16em]">{uiText(showAllHistory ? "Show Recent" : "View Full History")}</button> : null}</section></div> : null}
+              {workspaceTab === "appointments" ? <div className="space-y-7"><CustomerWorkspaceHistory key={`${selectedCustomer.id}-upcoming`} customerId={selectedCustomer.id} kind="upcoming" title="Upcoming Appointments"/><CustomerWorkspaceHistory key={`${selectedCustomer.id}-history`} customerId={selectedCustomer.id} kind="history" title="Appointment History"/></div> : null}
 
-              {workspaceTab === "regular" ? <RecurringBookingManager mode="admin" services={activeServices} customers={selectedCustomer.id.startsWith("legacy-guest:") ? [] : [{id:selectedCustomer.id,full_name:selectedCustomer.full_name,email:selectedCustomer.email}]} series={selectedRecurringBookings}/> : null}
+              {workspaceTab === "regular" ? !selectedCustomer.id.startsWith("legacy-guest:") ? <CustomerWorkspaceRecurring key={selectedCustomer.id} customerId={selectedCustomer.id} customer={selectedCustomer} services={activeServices}/> : <p className="py-6 text-sm text-foreground-muted">{uiText("No active regular bookings.")}</p> : null}
 
-              {workspaceTab === "emails" ? <section className="mx-auto max-w-5xl"><div className="flex items-end justify-between gap-4 border-b border-border pb-4"><div><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("ma507bcb0e236")}</p><p className="mt-2 text-sm text-foreground-secondary">{ui("ma00d880f00bd")}</p></div><span className="shrink-0 text-xs text-accent">{emailLogTotal}</span></div>{emailLogError ? <div className="mt-5 border border-rose-500/30 bg-rose-500/10 p-5"><p className="font-admin-display text-xl uppercase text-rose-100">{ui("mf545e05a2fb9")}</p><p className="mt-2 text-sm text-rose-200">{uiText(emailLogError)}</p></div> : null}{isEmailLogsLoading && emailLogsLoadedFor !== selectedCustomer.id ? <div className="space-y-3 py-6" aria-label={ui("mb5bc3c4a843b")}>{[0,1,2].map((item) => <div key={item} className="h-16 animate-pulse border border-border bg-background/40" />)}</div> : null}<div className="divide-y divide-border">{emailLogs.map((log) => { const expanded = expandedEmailLogId === log.id; return <article key={log.id}><button type="button" onClick={() => setExpandedEmailLogId(expanded ? null : log.id)} className="grid min-h-20 w-full min-w-0 gap-2 py-4 text-left transition-colors hover:bg-background/30 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:px-3"><div><p className="text-[10px] uppercase tracking-[.14em] text-foreground-muted">{formatActivityDate(log.created_at, locale)}</p><p className="mt-1 break-all text-xs text-foreground-muted sm:hidden">{log.recipient_email}</p></div><div className="min-w-0"><p className="text-[10px] uppercase tracking-[.16em] text-accent">{uiText(formatEmailType(log.email_type))}</p><p className="mt-1 break-words text-sm text-foreground">{log.subject}</p><p className="mt-1 hidden break-all text-xs text-foreground-muted sm:block">{log.recipient_email}</p></div><span className={`w-fit border px-2.5 py-1.5 text-[9px] uppercase tracking-[.14em] ${getEmailStatusClasses(log.status)}`}>{uiText(log.status)}</span></button>{expanded ? <div className="mb-4 grid gap-4 border border-border bg-background/35 p-4 text-xs text-foreground-secondary sm:grid-cols-2"><div><p className="uppercase tracking-[.14em] text-foreground-muted">{ui("m9631af52c66f")}</p><p className="mt-2">{ui("m150d33d88d32")}{" "}{uiText(log.sent_at ? formatActivityDate(log.sent_at, locale) : "—")}</p><p className="mt-1">{ui("mf14f2bef77df")}{" "}{uiText(log.failed_at ? formatActivityDate(log.failed_at, locale) : "—")}</p>{log.error_message ? <p className="mt-3 break-words text-rose-200">{log.error_message}</p> : null}</div><div><p className="uppercase tracking-[.14em] text-foreground-muted">{ui("mcc11b3a28fa3")}</p>{log.appointment_id ? <Link href={`/admin/appointments?appointmentId=${encodeURIComponent(log.appointment_id)}`} className="mt-2 inline-flex min-h-11 items-center text-accent">{ui("ma44ec2dfbb00")}</Link> : <p className="mt-2">{ui("ma1397fd3a708")}</p>}{log.metadata && Object.keys(log.metadata).length ? <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words border-t border-border pt-3 font-admin-primary text-[11px]">{JSON.stringify(log.metadata, null, 2)}</pre> : null}</div></div> : null}</article>; })}</div>{!isEmailLogsLoading && emailLogsLoadedFor === selectedCustomer.id && !emailLogs.length && !emailLogError ? <div className="py-12 text-center"><p className="font-admin-display text-2xl uppercase text-foreground">{ui("ma4c9617e5c7b")}</p><p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-foreground-muted">{ui("m85ecce6ef563")}</p><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-foreground-muted">{ui("m558d734e4057")}</p></div> : null}{emailLogs.length < emailLogTotal ? <button type="button" disabled={isEmailLogsLoading} onClick={loadMoreEmailLogs} className="mt-5 min-h-11 border border-border px-5 text-[10px] uppercase tracking-[.16em] text-foreground-secondary hover:text-accent disabled:opacity-50">{uiText(isEmailLogsLoading ? "Loading..." : "Load More")}</button> : null}{emailLogTotal > 0 ? <Link href={`/admin/customers/emails?customer=${encodeURIComponent(selectedCustomer.id)}`} className="mt-5 inline-flex min-h-11 items-center text-[10px] uppercase tracking-[.16em] text-accent">{ui("m2f79b8305a36")}</Link> : null}</section> : null}
+              {workspaceTab === "emails" ? <section className="mx-auto max-w-5xl"><div className="flex items-end justify-between gap-4 border-b border-border pb-4"><div><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("ma507bcb0e236")}</p><p className="mt-2 text-sm text-foreground-secondary">{ui("ma00d880f00bd")}</p></div><span className="shrink-0 text-xs text-accent">{emailLogTotal}</span></div>{emailLogError ? <div className="mt-5 border border-rose-500/30 bg-rose-500/10 p-5"><p className="font-admin-display text-xl uppercase text-rose-100">{ui("mf545e05a2fb9")}</p><p className="mt-2 text-sm text-rose-200">{uiText(emailLogError)}</p></div> : null}{isEmailLogsLoading && emailLogsLoadedFor !== emailKey ? <div className="space-y-3 py-6" aria-label={ui("mb5bc3c4a843b")}>{[0,1,2].map((item) => <div key={item} className="h-16 animate-pulse border border-border bg-background/40" />)}</div> : null}<div className="divide-y divide-border">{emailLogs.map((log) => { const expanded = expandedEmailLogId === log.id; return <article key={log.id}><button type="button" onClick={() => setExpandedEmailLogId(expanded ? null : log.id)} className="grid min-h-20 w-full min-w-0 gap-2 py-4 text-left transition-colors hover:bg-background/30 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:px-3"><div><p className="text-[10px] uppercase tracking-[.14em] text-foreground-muted">{formatActivityDate(log.created_at, locale)}</p><p className="mt-1 break-all text-xs text-foreground-muted sm:hidden">{log.recipient_email}</p></div><div className="min-w-0"><p className="text-[10px] uppercase tracking-[.16em] text-accent">{uiText(formatEmailType(log.email_type))}</p><p className="mt-1 break-words text-sm text-foreground">{log.subject}</p><p className="mt-1 hidden break-all text-xs text-foreground-muted sm:block">{log.recipient_email}</p></div><span className={`w-fit border px-2.5 py-1.5 text-[9px] uppercase tracking-[.14em] ${getEmailStatusClasses(log.status)}`}>{uiText(log.status)}</span></button>{expanded ? <div className="mb-4 grid gap-4 border border-border bg-background/35 p-4 text-xs text-foreground-secondary sm:grid-cols-2"><div><p className="uppercase tracking-[.14em] text-foreground-muted">{ui("m9631af52c66f")}</p><p className="mt-2">{ui("m150d33d88d32")}{" "}{uiText(log.sent_at ? formatActivityDate(log.sent_at, locale) : "—")}</p><p className="mt-1">{ui("mf14f2bef77df")}{" "}{uiText(log.failed_at ? formatActivityDate(log.failed_at, locale) : "—")}</p>{log.error_message ? <p className="mt-3 break-words text-rose-200">{log.error_message}</p> : null}</div><div><p className="uppercase tracking-[.14em] text-foreground-muted">{ui("mcc11b3a28fa3")}</p>{log.appointment_id ? <Link href={`/admin/appointments?appointmentId=${encodeURIComponent(log.appointment_id)}`} className="mt-2 inline-flex min-h-11 items-center text-accent">{ui("ma44ec2dfbb00")}</Link> : <p className="mt-2">{ui("ma1397fd3a708")}</p>}{log.metadata && Object.keys(log.metadata).length ? <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words border-t border-border pt-3 font-admin-primary text-[11px]">{JSON.stringify(log.metadata, null, 2)}</pre> : null}</div></div> : null}</article>; })}</div>{!isEmailLogsLoading && emailLogsLoadedFor === emailKey && !emailLogs.length && !emailLogError ? <div className="py-12 text-center"><p className="font-admin-display text-2xl uppercase text-foreground">{ui("ma4c9617e5c7b")}</p><p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-foreground-muted">{ui("m85ecce6ef563")}</p><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-foreground-muted">{ui("m558d734e4057")}</p></div> : null}<Pagination page={emailRequest.page} pageSize={emailRequest.pageSize} total={emailLogTotal} loading={isEmailLogsLoading} onChange={(page,pageSize)=>setEmailRequest({page,pageSize})}/>{emailLogTotal > 0 ? <Link href={`/admin/customers/emails?customer=${encodeURIComponent(selectedCustomer.id)}`} className="mt-5 inline-flex min-h-11 items-center text-[10px] uppercase tracking-[.16em] text-accent">{ui("m2f79b8305a36")}</Link> : null}</section> : null}
 
-              {workspaceTab === "activity" ? <section className="mx-auto max-w-3xl"><div className="flex items-center gap-2 border-b border-border pb-4"><Clock3 size={15} className="text-accent"/><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("mb2f4be1e961d")}</p></div><div className="mt-5">{selectedActivity.map((event,index) => <div key={event.id} className="relative flex gap-4 pb-6"><div className="relative flex w-3 shrink-0 justify-center"><span className="mt-1.5 size-2.5 border border-accent bg-accent/50"/>{index < selectedActivity.length-1 ? <span className="absolute bottom-0 top-4 w-px bg-border"/> : null}</div><div className="min-w-0"><p className="text-[10px] text-foreground-muted">{formatActivityDate(event.timestamp, locale)}</p><p className="mt-1 text-sm">{uiText(event.title)}</p><p className="mt-1 text-xs text-foreground-secondary">{event.id.startsWith("customer-") ? uiText(event.detail) : event.detail}</p></div></div>)}</div></section> : null}
+              {workspaceTab === "activity" ? <CustomerWorkspaceHistory key={`${selectedCustomer.id}-activity`} customerId={selectedCustomer.id} kind="activity" title="Activity"/> : null}
 
               {workspaceTab === "notes" ? <section className="mx-auto max-w-3xl border border-border bg-background/35 p-4 sm:p-6"><div className="flex items-center justify-between gap-3"><p className="text-[10px] uppercase tracking-[.2em] text-foreground-muted">{ui("m85ab573bf094")}</p>{!selectedCustomer.id.startsWith("legacy-guest:") ? <button onClick={() => {setIsEditingNotes((value) => !value);setNotesFeedback("");}} className="min-h-11 border border-border px-4 text-[10px] uppercase tracking-[.14em]">{uiText(isEditingNotes ? "Cancel" : "Edit Notes")}</button> : null}</div>{isEditingNotes ? <div className="mt-5"><textarea rows={9} value={notesDraft} onChange={(event) => setNotesDraft(event.target.value)} placeholder={ui("m00e8e5b51e5c")} className="w-full resize-y border border-border bg-background p-4 text-base leading-7 text-foreground outline-none sm:text-sm"/><button onClick={saveNotes} disabled={isNotesPending} className="mt-4 min-h-11 bg-accent px-5 text-xs uppercase text-background disabled:opacity-50">{uiText(isNotesPending ? "Saving..." : "Save Notes")}</button></div> : <><p className="mt-5 min-h-32 whitespace-pre-wrap border-t border-border pt-5 text-sm leading-7 text-foreground-secondary">{selectedCustomer.notes || uiText("No internal notes yet.")}</p><p className="mt-4 text-[10px] text-foreground-muted">{ui("mc0d8e2d2743e")}</p></>}</section> : null}
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import type { PageResult } from "@/lib/pagination";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
 import AdminAppointmentSmsControls from "@/components/sms/AdminAppointmentSmsControls";
@@ -67,6 +68,7 @@ type Props = {
   receipts: ReceiptRecord[];
   enabledPaymentMethods: PaymentMethodSetting[];
   recurringBookings: RecurringBookingRecord[];
+  recurringPages?: { current: PageResult<RecurringBookingRecord>; history: PageResult<RecurringBookingRecord> };
   sales: AppointmentSaleLink[];
 };
 
@@ -321,6 +323,7 @@ export default function AdminAppointmentsView({
   receipts,
   enabledPaymentMethods,
   recurringBookings,
+  recurringPages,
   sales,
 }: Props) {
   const locale = useLocale();
@@ -526,6 +529,7 @@ export default function AdminAppointmentsView({
     setIsCreateOpen(true);
 
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     params.delete("new");
     params.delete("customerId");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -665,6 +669,7 @@ export default function AdminAppointmentsView({
 
   function updateQuery(nextView: ViewMode, nextDate: string) {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     params.set("view", nextView);
     params.set("date", nextDate);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -1326,6 +1331,7 @@ export default function AdminAppointmentsView({
         services={services.map((service) => ({ id: service.id, name: service.name }))}
         customers={customers}
         series={recurringBookings}
+        pages={recurringPages}
       />
 
       {selectedDetail ? (

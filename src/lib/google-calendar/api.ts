@@ -1,3 +1,5 @@
+import { parsePage, pageRange } from "@/lib/pagination/index";
+import { readPage } from "@/lib/pagination/query";
 import "server-only";
 import { syncCalendarIncrementally } from "@/lib/background/incremental-calendar";
 import { getCurrentUserRole } from "@/lib/auth/customer";
@@ -22,17 +24,23 @@ export async function handleCalendar(request: Request, action: CalendarAction) {
     const db = createAdminClient(), integration = await integrationFor(db, config.environment);
     if (action === "status") {
       const params = new URL(request.url).searchParams, appointmentId = params.get("appointmentId");
-      if ([...params.keys()].some(k => k !== "appointmentId") || (appointmentId && !isPushId(appointmentId))) return json({ success: false, code: "invalid_request" }, 400);
+      if ([...params.keys()].some(k => !["appointmentId","page","pageSize","status"].includes(k)) || (appointmentId && !isPushId(appointmentId))) return json({ success: false, code: "invalid_request" }, 400);
       if (!integration) return json({ success: true, configured: true, integration: null, pending: 0, failed: 0, activity: [] });
+      const requestPage = parsePage(Object.fromEntries(params)), status = params.get("status") ?? "all";
+      if (!["all","pending","processing","completed","failed","superseded"].includes(status)) return json({ success: false, code: "invalid_request" }, 400);
       const [pending, failed, activity, mapping] = await Promise.all([
         db.from("google_calendar_sync_jobs").select("id", { count: "exact", head: true }).eq("integration_id", integration.id).in("status", ["pending", "processing"]),
         db.from("google_calendar_sync_jobs").select("id", { count: "exact", head: true }).eq("integration_id", integration.id).eq("status", "failed"),
-        db.from("google_calendar_sync_jobs").select("id,appointment_id,operation,status,attempts,last_error_code,updated_at").eq("integration_id", integration.id).order("updated_at", { ascending: false }).limit(20),
+        readPage<{ id:string; appointment_id:string; operation:string; status:string; attempts:number; last_error_code:string|null; updated_at:string }>(requestPage, page => {
+          let query = db.from("google_calendar_sync_jobs").select("id,appointment_id,operation,status,attempts,last_error_code,updated_at", { count: "exact" }).eq("integration_id", integration.id);
+          if (status !== "all") query = query.eq("status",status);
+          return query.order("updated_at", { ascending:false }).order("id",{ascending:false}).range(...pageRange({...requestPage,page}));
+        }),
         appointmentId ? db.from("google_calendar_event_mappings").select("sync_status,last_synced_at,google_event_id,google_calendar_id,last_error_code").eq("integration_id", integration.id).eq("appointment_id", appointmentId).maybeSingle() : Promise.resolve({ data: null, error: null }),
       ]);
-      if (pending.error || failed.error || activity.error || mapping.error) throw new Error("storage");
+      if (pending.error || failed.error || mapping.error) throw new Error("storage");
       // A bounded lookup supplies booking references only. Never serialize customers/notes/credentials.
-      const ids = [...new Set((activity.data ?? []).map(row => row.appointment_id))];
+      const ids = [...new Set(activity.items.map(row => row.appointment_id))];
       const references = ids.length ? await db.from("appointments").select("id,booking_reference").in("id", ids) : { data: [], error: null };
       if (references.error) throw new Error("storage");
       const refs = new Map((references.data ?? []).map(row => [row.id, row.booking_reference]));
@@ -41,7 +49,8 @@ export async function handleCalendar(request: Request, action: CalendarAction) {
       return json({ success: true, configured: true, environment: config.environment,
         integration: { id: integration.id, status: integration.status, sync_enabled: integration.sync_enabled, include_customer_name: integration.include_customer_name, event_locale: integration.event_locale, google_account_email: integration.google_account_email, google_calendar_id: integration.google_calendar_id, google_calendar_name: integration.google_calendar_name, provision_state: integration.provision_state, scanning: Boolean(integration.scan_cursor), last_successful_sync_at: integration.last_successful_sync_at, last_sync_attempt_at: integration.last_sync_attempt_at, last_error_code: integration.last_error_code },
         pending: pending.count ?? 0, failed: failed.count ?? 0,
-        activity: (activity.data ?? []).map(row => ({ ...row, booking_reference: refs.get(row.appointment_id) ?? null })),
+        activityPage: { page:activity.page,pageSize:activity.pageSize,total:activity.total },
+        activity: activity.items.map(row => ({ ...row, booking_reference: refs.get(row.appointment_id) ?? null })),
         appointment: appointmentId ? { status: !integration.sync_enabled ? "disabled" : ownJob.data?.status === "failed" ? "failed" : ["pending", "processing"].includes(ownJob.data?.status ?? "") ? "pending" : mapping.data?.sync_status === "synced" ? "synced" : "not_synced", last_synced_at: mapping.data?.last_synced_at, href: mapping.data?.sync_status === "synced" ? googleEventLink(mapping.data.google_event_id, mapping.data.google_calendar_id) : null } : undefined,
       });
     }

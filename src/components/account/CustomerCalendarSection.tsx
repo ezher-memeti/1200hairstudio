@@ -1,4 +1,5 @@
 "use client";
+import CustomerCalendarHistory from "./CustomerCalendarHistory";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -413,6 +414,7 @@ export default function CustomerCalendarSection() {
           </button>
         </div>
       </dialog>
+      {googleLinked ? <CustomerCalendarHistory/> : null}
     </section>
   );
 }

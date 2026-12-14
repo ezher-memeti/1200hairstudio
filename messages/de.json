@@ -1,4 +1,30 @@
 {
+  "pagination": {
+    "label": "Seitennavigation",
+    "rowsPerPage": "Einträge pro Seite",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "of": "von",
+    "loading": "Wird geladen…",
+    "exportError": "Die Transaktionen konnten nicht exportiert werden. Bitte versuche es erneut.",
+    "loadError": "Die Einträge konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "empty": "Keine Einträge gefunden.",
+    "status": "Status",
+    "all": "Alle Status",
+    "syncHistory": "Synchronisierungsverlauf",
+    "statuses": {
+      "pending": "Ausstehend",
+      "processing": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "superseded": "Ersetzt"
+    },
+    "operations": {
+      "reconcile": "Termin aktualisieren",
+      "delete": "Termin entfernen"
+    }
+  },
   "customerNavigation": {
     "label": "Kontonavigation",
     "overview": "Übersicht",

@@ -314,10 +314,11 @@ export async function removeRecurringBookingSeries(seriesId: string) {
   return preview;
 }
 
-export async function getRecurringBookings(customerId?: string) {
+export async function getRecurringBookings(customerId?: string, ids?: string[]) {
   const admin = createAdminClient();
   let query = admin.from("recurring_bookings").select("*").order("created_at", { ascending: false });
   if (customerId) query = query.eq("customer_id", customerId);
+  if (ids) query = query.in("id", ids);
   const { data, error } = await query;
   if (error) throw error;
   const rows = (data ?? []) as RecurringBookingRecord[];
@@ -333,4 +334,19 @@ export async function getRecurringBookings(customerId?: string) {
   const nextBySeries = new Map<string, string>();
   for (const appointment of appointments ?? []) if (appointment.recurring_booking_id && !nextBySeries.has(appointment.recurring_booking_id)) nextBySeries.set(appointment.recurring_booking_id, appointment.start_at);
   return rows.map((row) => ({ ...row, service_name: serviceNames.get(row.service_id) ?? "Service", customer_name: customerNames.get(row.customer_id) ?? "Customer", next_appointment_at: nextBySeries.get(row.id) ?? null }));
+}
+
+export async function getRecurringBookingPage(customerId: string | undefined, request: import("@/lib/pagination").PageRequest, history: boolean) {
+  const { readPage } = await import("@/lib/pagination/query");
+  const { pageRange } = await import("@/lib/pagination");
+  const admin = createAdminClient();
+  const today = getCurrentZurichDateTime().dateKey;
+  const result = await readPage<RecurringBookingRecord>(request, page => {
+    let query = admin.from("recurring_bookings").select("*", { count: "exact" });
+    if (customerId) query = query.eq("customer_id", customerId);
+    if (history) query = query.or(`cancelled_at.not.is.null,status.not.in.(active,paused),ends_on.lt.${today}`);
+    else query = query.is("cancelled_at", null).in("status", ["active","paused"]).or(`ends_on.is.null,ends_on.gte.${today}`);
+    return query.order("created_at", { ascending: false }).order("id", { ascending: false }).range(...pageRange({ ...request, page }));
+  });
+  return { ...result, items: result.items.length ? await getRecurringBookings(customerId, result.items.map(row => row.id)) : [] };
 }

@@ -1,3 +1,5 @@
+import { readPage } from "@/lib/pagination/query";
+import { pageRange, type PageRequest, type PageResult } from "@/lib/pagination";
 import { requireAdminUser } from "@/lib/auth/customer";
 import type { CustomerRecord } from "@/lib/customers/types";
 import type { ServiceRecord } from "@/lib/services/types";
@@ -177,4 +179,23 @@ export async function getAdminFinancePromotions() {
     ...promotion,
     discount_value: Number(promotion.discount_value),
   }));
+}
+
+/** List-only reads. Financial calculations and exports deliberately use their full-data queries. */
+export async function getAdminReceiptPage(request: PageRequest): Promise<PageResult<ReceiptRecord>> {
+  const { supabase } = await requireAdminUser();
+  async function load(page: number) {
+    return supabase.from("receipts").select("*", { count: "exact" }).order("issued_at", { ascending: false }).order("id", { ascending: false }).range(...pageRange({ ...request, page }));
+  }
+  const result = await readPage<ReceiptRecord>(request, load);
+  const items = result.items.map(receipt => ({ ...receipt, receipt_number: Number(receipt.receipt_number), subtotal: numberValue(receipt.subtotal), discount_amount: numberValue(receipt.discount_amount), total: numberValue(receipt.total), amount_paid: numberValue(receipt.amount_paid), balance: numberValue(receipt.balance) }));
+  return { ...result, items };
+}
+export async function getAdminFinancialReportPage(request: PageRequest): Promise<PageResult<FinancialReportRecord>> {
+  const { supabase } = await requireAdminUser();
+  async function load(page: number) {
+    return supabase.from("financial_reports").select("*", { count: "exact" }).order("generated_at", { ascending: false }).order("id", { ascending: false }).range(...pageRange({ ...request, page }));
+  }
+  const result = await readPage<FinancialReportRecord>(request, load);
+  return { ...result, items: result.items.map(normalizeFinancialReportRecord) };
 }

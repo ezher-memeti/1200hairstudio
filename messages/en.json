@@ -1,4 +1,30 @@
 {
+  "pagination": {
+    "label": "Pagination",
+    "rowsPerPage": "Rows per page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "of": "of",
+    "loading": "Loading…",
+    "exportError": "Unable to export transactions. Please try again.",
+    "loadError": "Unable to load records.",
+    "retry": "Try again",
+    "empty": "No records found.",
+    "status": "Status",
+    "all": "All statuses",
+    "syncHistory": "Synchronization history",
+    "statuses": {
+      "pending": "Pending",
+      "processing": "Processing",
+      "completed": "Completed",
+      "failed": "Failed",
+      "superseded": "Superseded"
+    },
+    "operations": {
+      "reconcile": "Update event",
+      "delete": "Remove event"
+    }
+  },
   "customerNavigation": {
     "label": "Account navigation",
     "overview": "Overview",

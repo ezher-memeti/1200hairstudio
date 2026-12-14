@@ -1,4 +1,7 @@
 "use client";
+import Pagination from "@/components/shared/Pagination";
+import { useSearchParams } from "next/navigation";
+import type { PageResult } from "@/lib/pagination";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import CustomerMobileNavigation, { type CustomerAccountTab } from "@/components/account/CustomerMobileNavigation";
 import PhoneVerification from "@/components/account/PhoneVerification";
@@ -40,7 +43,11 @@ import type { RecurringBookingRecord } from "@/lib/recurring-bookings/types";
 type Tab = CustomerAccountTab;
 type AppointmentFilter = "upcoming" | "past" | "cancelled";
 type Props = {
-  initialTab?: "overview" | "account";
+  initialTab?: Tab;
+  initialAppointmentFilter?: AppointmentFilter;
+  appointmentPage?: PageResult<CustomerAppointmentSummary> | null;
+  receiptPage?: PageResult<ReceiptRecord> | null;
+  recentCompleted?: CustomerAppointmentSummary | null;
   customer: Pick<CustomerRecord, "id" | "full_name" | "email" | "phone" | "marketing_email_consent" | "marketing_email_consented_at" | "marketing_email_consent_source" | "marketing_email_unsubscribed_at">;
   pastAppointments: CustomerAppointmentSummary[];
   upcomingAppointments: CustomerAppointmentSummary[];
@@ -50,6 +57,7 @@ type Props = {
   loyalty: CustomerLoyaltySummary;
   services: { id: string; name: string }[];
   recurringBookings: RecurringBookingRecord[];
+  recurringPages?: { current: PageResult<RecurringBookingRecord>; history: PageResult<RecurringBookingRecord> };
 };
 
 const money = (value: number | null | undefined) => new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" }).format(Number(value ?? 0));
@@ -71,9 +79,19 @@ export default function CustomerAccountView(props: Props) {
   const { customer, pastAppointments, upcomingAppointments, bookingDates, bookingCapabilities, receipts, loyalty, services, recurringBookings } = props;
   const router = useRouter();
   const [calendarFocus,setCalendarFocus]=useState(false);
-  const [tab, setTab] = useState<Tab>(props.initialTab ?? "overview");
+  const tab = props.initialTab ?? "overview";
+  const searchParams = useSearchParams();
+  const [navigating, startNavigation] = useTransition();
+  const paginationText = useTranslations("pagination");
   useEffect(()=>{if(calendarFocus&&tab==="account"){const section=document.getElementById("customer-calendar");section?.focus({preventScroll:true});section?.scrollIntoView();setCalendarFocus(false);}},[calendarFocus,tab]);
-  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>("upcoming");
+  const appointmentFilter = props.initialAppointmentFilter ?? "upcoming";
+  function setAppointmentFilter(value: AppointmentFilter) { navigate("appointments", value); }
+  function navigate(nextTab: Tab, filter = appointmentFilter) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", nextTab); params.set("appointmentFilter", filter); params.delete("page");
+    params.delete("section"); params.delete("calendar");
+    startNavigation(() => router.push(`/account?${params}`, { scroll: false }));
+  }
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [fullName, setFullName] = useState(customer.full_name);
   const [phone, setPhone] = useState(customer.phone);
@@ -90,14 +108,14 @@ export default function CustomerAccountView(props: Props) {
   const [confirmUnsubscribe, setConfirmUnsubscribe] = useState(false);
   const [isMarketingPending, startMarketingTransition] = useTransition();
   const next = upcomingAppointments[0] ?? null;
-  const recentCompleted = pastAppointments.find((appointment) => appointment.status === "completed") ?? null;
+  const recentCompleted = props.recentCompleted ?? pastAppointments.find((appointment) => appointment.status === "completed") ?? null;
   const receiptsByAppointment = useMemo(() => new Map(receipts.map((receipt) => [receipt.appointment_id, receipt])), [receipts]);
   const marketingStatus = getMarketingConsentStatus({ email: customer.email, ...preference });
   const cancelled = pastAppointments.filter((appointment) => appointment.status === "cancelled");
   const nonCancelledPast = pastAppointments.filter((appointment) => appointment.status !== "cancelled");
-  const filteredAppointments = appointmentFilter === "upcoming" ? upcomingAppointments : appointmentFilter === "cancelled" ? cancelled : nonCancelledPast;
+  const filteredAppointments = props.appointmentPage?.items ?? (appointmentFilter === "upcoming" ? upcomingAppointments : appointmentFilter === "cancelled" ? cancelled : nonCancelledPast);
 
-  function changeTab(nextTab: Tab) { setTab(nextTab); setExpandedId(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function changeTab(nextTab: Tab) { navigate(nextTab); setExpandedId(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function saveProfile(event: React.FormEvent<HTMLFormElement>) { event.preventDefault(); const formData = new FormData(); formData.set("fullName", fullName); setFeedback(""); startTransition(async () => { const result = await updateCustomerAccount(formData); if (result.error) return setFeedback(result.error); setEditing(false); setFeedback("Personal details updated."); router.refresh(); }); }
   function updateMarketing(action: "subscribe" | "unsubscribe") { setMarketingFeedback(""); startMarketingTransition(async () => { const result = action === "subscribe" ? await subscribeToMarketingEmails() : await unsubscribeFromMarketingEmails(); if (result.error || !result.preference) return setMarketingFeedback(result.error ?? "Unable to update email preferences."); setPreference(result.preference); setConfirmUnsubscribe(false); setMarketingFeedback(action === "subscribe" ? "You are now subscribed." : "You have been unsubscribed."); router.refresh(); }); }
   async function logout() { setIsLoggingOut(true); await createClient().auth.signOut(); router.push("/login"); router.refresh(); }
@@ -108,11 +126,12 @@ export default function CustomerAccountView(props: Props) {
 
     <nav aria-label={ui("m11b4fe2ce156")} className="hidden border-b border-border md:flex">{tabs.map(([value, desktop]) => <button key={value} onClick={() => changeTab(value)} className={`min-h-14 border-b-2 px-5 text-[10px] uppercase tracking-[.18em] ${tab === value ? "border-accent text-accent" : "border-transparent text-foreground-muted hover:text-foreground"}`}>{displayText(desktop)}</button>)}</nav>
 
-    <main className="pt-7 sm:pt-9">
+    <main className="relative pt-7 sm:pt-9" aria-busy={navigating}>
+      {navigating ? <span role="status" className="absolute right-0 top-1 text-xs text-accent">{paginationText("loading")}</span> : null}
       {tab === "overview" ? <Overview onCalendar={()=>{changeTab("account");setCalendarFocus(true);}} next={next} recent={pastAppointments.slice(0, 3)} recentCompleted={recentCompleted} bookingDates={bookingDates} capabilities={bookingCapabilities} receipts={receiptsByAppointment} loyalty={loyalty} onLoyalty={() => changeTab("loyalty")} onAppointments={() => changeTab("appointments")} /> : null}
-      {tab === "appointments" ? <div className="space-y-10"><RecurringBookingManager mode="customer" services={services} series={recurringBookings} /><AppointmentsView filter={appointmentFilter} setFilter={setAppointmentFilter} appointments={filteredAppointments} expandedId={expandedId} setExpandedId={setExpandedId} bookingDates={bookingDates} capabilities={bookingCapabilities} receipts={receiptsByAppointment} /></div> : null}
+      {tab === "appointments" ? <div className="space-y-10"><RecurringBookingManager mode="customer" services={services} series={recurringBookings} pages={props.recurringPages} /><AppointmentsView filter={appointmentFilter} setFilter={setAppointmentFilter} appointments={filteredAppointments} expandedId={expandedId} setExpandedId={setExpandedId} bookingDates={bookingDates} capabilities={bookingCapabilities} receipts={receiptsByAppointment} />{props.appointmentPage ? <Pagination {...props.appointmentPage}/> : null}</div> : null}
       {tab === "loyalty" ? <CustomerLoyaltyView summary={loyalty} /> : null}
-      {tab === "receipts" ? <ReceiptsView receipts={receipts} /> : null}
+      {tab === "receipts" ? <><ReceiptsView receipts={receipts} />{props.receiptPage ? <Pagination {...props.receiptPage}/> : null}</> : null}
       {tab === "account" ? <AccountView customer={customer} fullName={fullName} phone={customer.phone || ""} setFullName={setFullName} setPhone={setPhone} editing={editing} setEditing={setEditing} saveProfile={saveProfile} feedback={feedback} isPending={isPending} marketingStatus={marketingStatus} marketingFeedback={marketingFeedback} isMarketingPending={isMarketingPending} confirmUnsubscribe={confirmUnsubscribe} setConfirmUnsubscribe={setConfirmUnsubscribe} updateMarketing={updateMarketing} logout={logout} isLoggingOut={isLoggingOut} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} deleteAccount={deleteAccount} isDeleting={isDeleting} /> : null}
     </main>
 

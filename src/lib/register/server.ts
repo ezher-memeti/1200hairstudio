@@ -249,29 +249,10 @@ export async function getRegisterSessionDetail(
   };
 }
 
+/** Compatibility entry point; list consumers now get the bounded default page. */
 export async function getRegisterPageData(): Promise<RegisterPageData> {
-  const [{ supabase }, financeSettings] = await Promise.all([
-    requireAdminUser(),
-    getFinanceSettings(),
-  ]);
-  const { data, error } = await supabase
-    .from("register_sessions")
-    .select("*")
-    .order("opened_at", { ascending: false });
-  if (error) throw new Error("Unable to load register sessions.");
-  const sessions = (data ?? []) as RegisterSessionRecord[];
-  const openSession = sessions.find((session) => session.status === "open") ?? null;
-  const closedSessions = sessions.filter((session) => session.status === "closed");
-  const current = openSession
-    ? await getRegisterSessionDetail(openSession, financeSettings.enabledPaymentMethods, supabase)
-    : null;
-  const history = await Promise.all(
-    closedSessions.map((session) =>
-      getRegisterSessionDetail(session, financeSettings.enabledPaymentMethods, supabase),
-    ),
-  );
-
-  return { current, history, enabledPaymentMethods: financeSettings.enabledPaymentMethods };
+  const { getRegisterPagedData } = await import("./pagination");
+  return getRegisterPagedData({});
 }
 
 export async function getClosedRegisterDetail(sessionId: string) {

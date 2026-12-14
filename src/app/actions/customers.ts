@@ -149,7 +149,7 @@ export async function getAdminCustomerEmailLogs(input: {
       .select("id,customer_id,appointment_id,recipient_email,email_type,subject,status,provider_message_id,sent_at,failed_at,error_message,metadata,created_at", { count: "exact" })
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
+      .order("id", { ascending: false }).range(offset, offset + limit - 1);
 
     if (error) {
       console.error("ADMIN CUSTOMER EMAIL LOG QUERY ERROR", safeLogDetails({ error }));

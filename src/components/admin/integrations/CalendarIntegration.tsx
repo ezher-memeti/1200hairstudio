@@ -1,4 +1,5 @@
 "use client";
+import Pagination from "@/components/shared/Pagination";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import AdminSelect from "@/components/admin/AdminSelect";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -46,6 +47,7 @@ type Status = {
   } | null;
   pending: number;
   failed: number;
+  activityPage?: { page:number;pageSize:number;total:number };
   activity: {
     id: string;
     appointment_id: string;
@@ -115,6 +117,9 @@ export default function CalendarIntegration({
   const [data, setData] = useState<Status | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const [activityRequest,setActivityRequest] = useState({page:1,pageSize:20,status:"all"});
+  const [activityLoading,setActivityLoading] = useState(false);
+  const paginationText = useTranslations("pagination");
   const [loadFailed, setLoadFailed] = useState(false);
   const [syncDraft, setSyncDraft] = useState<boolean | null>(null);
   const [names, setNames] = useState(false),
@@ -128,13 +133,12 @@ export default function CalendarIntegration({
   }, []);
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
+    setActivityLoading(true);
     try {
       const result: Status = await calendarRequest(
         "status",
         undefined,
-        appointmentId
-          ? `?appointmentId=${encodeURIComponent(appointmentId)}`
-          : "",
+        `?${new URLSearchParams({page:String(activityRequest.page),pageSize:String(activityRequest.pageSize),status:activityRequest.status,...appointmentId?{appointmentId}:{}})}`,
       );
       if (version !== loadVersion.current) return;
       setData(result);
@@ -154,7 +158,8 @@ export default function CalendarIntegration({
         setMessage(notice(error));
       }
     }
-  }, [appointmentId, notice]);
+    finally { if (version === loadVersion.current) setActivityLoading(false); }
+  }, [appointmentId, notice, activityRequest]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -691,6 +696,7 @@ export default function CalendarIntegration({
               )}
               <div className="border-t border-border pt-4">
                 <h3 className="text-sm text-foreground">{t("activity")}</h3>
+                <div className="my-3 max-w-xs"><AdminSelect aria-label={paginationText("status")} value={activityRequest.status} onChange={status=>setActivityRequest(r=>({...r,page:1,status}))} options={["all","pending","processing","completed","failed","superseded"].map(value=>({value,label:value==="all"?paginationText("all"):paginationText(`statuses.${value}`),localize:false}))}/></div>
                 {!data.activity.length && (
                   <p className="py-3 text-xs text-foreground-muted">
                     {t("empty")}
@@ -733,6 +739,7 @@ export default function CalendarIntegration({
                     </li>
                   ))}
                 </ul>
+                {data.activityPage ? <Pagination {...data.activityPage} loading={activityLoading} onChange={(page,pageSize)=>setActivityRequest(r=>({...r,page,pageSize}))}/> : null}
               </div>
             </>
           )}

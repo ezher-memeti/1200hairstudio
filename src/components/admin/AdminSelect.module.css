@@ -1,0 +1,22 @@
+.panel {
+  --select-safe-top: env(safe-area-inset-top, 0px);
+  --select-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --select-safe-left: env(safe-area-inset-left, 0px);
+  --select-safe-right: env(safe-area-inset-right, 0px);
+}
+
+.search {
+  /* iOS zooms focused controls smaller than 16px, including landscape/tablet layouts. */
+  font-size: 16px;
+}
+
+@media (min-width: 640px) and (pointer: fine) {
+  .search { font-size: 14px; }
+}
+
+.options {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: auto;
+}

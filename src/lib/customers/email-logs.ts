@@ -1,10 +1,13 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdminUser } from "@/lib/auth/customer";
+import { parsePage, lastPage } from "@/lib/pagination";
 import { safeLogDetails } from "@/lib/logging";
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CustomerEmailLog } from "@/lib/customers/types";
 
-export const EMAIL_HISTORY_PAGE_SIZE = 25;
+export const EMAIL_HISTORY_PAGE_SIZE = 20;
 
 export const EMAIL_TYPE_FILTERS = {
   appointment_confirmation: ["appointment_confirmation"],
@@ -32,41 +35,29 @@ export async function getAdminEmailHistory(
     page?: number;
     pageSize?: number;
   },
-) {
+): Promise<{ rows: AdminEmailHistoryRow[]; total: number; page: number; pageSize: number }> {
   const search = input.search?.trim() ?? "";
   const customerId = input.customerId?.trim() ?? "";
   const type = input.type && (input.type === "all" || input.type in EMAIL_TYPE_FILTERS) ? input.type : "all";
   const status = input.status && ["all", "sent", "failed", "processing", "skipped"].includes(input.status) ? input.status : "all";
-  const pageSize = Math.min(50, Math.max(1, Math.floor(input.pageSize ?? EMAIL_HISTORY_PAGE_SIZE)));
-  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = [10,20,50].includes(input.pageSize ?? 0) ? input.pageSize! : EMAIL_HISTORY_PAGE_SIZE;
+  const page = parsePage({ page: String(input.page ?? 1) }).page;
   const from = (page - 1) * pageSize;
 
-  let matchingCustomerIds: string[] = [];
-  if (search) {
-    const { data, error } = await supabase.from("customers").select("id").ilike("full_name", `%${search.replaceAll("%", "\\%").replaceAll("_", "\\_")}%`).limit(200);
-    if (error) throw new Error("Unable to search customer email history.");
-    matchingCustomerIds = (data ?? []).map((customer) => customer.id);
-  }
+  await requireAdminUser();
+  const query = createAdminClient().rpc("dashboard_email_history", {
+    p_search: search, p_customer: customerId,
+    p_types: type === "all" ? null : [...EMAIL_TYPE_FILTERS[type]], p_status: status,
+  }, { count: "exact" }).select("id,customer_id,appointment_id,recipient_email,email_type,subject,status,provider_message_id,sent_at,failed_at,error_message,metadata,created_at");
 
-  let query = supabase
-    .from("customer_email_logs")
-    .select("id,customer_id,appointment_id,recipient_email,email_type,subject,status,provider_message_id,sent_at,failed_at,error_message,metadata,created_at", { count: "exact" });
-
-  if (customerId) query = query.eq("customer_id", customerId);
-  if (type !== "all") query = query.in("email_type", [...EMAIL_TYPE_FILTERS[type]]);
-  if (status !== "all") query = query.eq("status", status);
-  if (search) {
-    const safeSearch = search.replace(/[(),]/g, " ").trim();
-    const clauses = [`recipient_email.ilike.%${safeSearch}%`];
-    if (matchingCustomerIds.length) clauses.push(`customer_id.in.(${matchingCustomerIds.join(",")})`);
-    query = query.or(clauses.join(","));
-  }
-
-  const { data, error, count } = await query.order("created_at", { ascending: false }).range(from, from + pageSize - 1);
+  const { data, error, count } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + pageSize - 1);
   if (error) {
     console.error("ADMIN EMAIL HISTORY QUERY ERROR", safeLogDetails({ error }));
     throw new Error("Unable to load customer email history.");
   }
+
+  const finalPage = lastPage(count ?? 0, pageSize);
+  if (page > finalPage && (count ?? 0) > 0) return getAdminEmailHistory(supabase, { ...input, page: finalPage, pageSize });
 
   const logs = (data ?? []) as CustomerEmailLog[];
   const customerIds = [...new Set(logs.map((log) => log.customer_id).filter((value): value is string => Boolean(value)))];
@@ -80,7 +71,7 @@ export async function getAdminEmailHistory(
   return {
     rows: logs.map((log) => ({ ...log, customer_name: log.customer_id ? customerNames.get(log.customer_id) ?? null : null })),
     total: count ?? 0,
-    page,
+    page: Math.min(page, finalPage),
     pageSize,
   };
 }

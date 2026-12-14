@@ -89,6 +89,9 @@ export type RegisterSessionDetail = {
 };
 
 export type RegisterPageData = {
+  historyPage?: import("@/lib/pagination").PageResult<RegisterSessionDetail>;
+  filters?: {from:string;to:string;admin:string;status:string};
+  previousClosed?: RegisterSessionDetail|null;
   current: RegisterSessionDetail | null;
   history: RegisterSessionDetail[];
   enabledPaymentMethods: PaymentMethodSetting[];

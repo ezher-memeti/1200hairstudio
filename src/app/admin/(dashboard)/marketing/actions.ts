@@ -322,4 +322,4 @@ export async function sendMarketingCampaign(input: MarketingEmailContent, filter
   }
 }
 
-export async function loadMarketingCampaign(campaignId: string) { return getMarketingCampaignDetail(campaignId); }
+export async function loadMarketingCampaign(campaignId: string, page = 1, pageSize = 20) { return getMarketingCampaignDetail(campaignId, { page, pageSize }); }

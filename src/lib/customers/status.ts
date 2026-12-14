@@ -109,9 +109,9 @@ export function getCustomerInsights<TAppointment extends StatusAppointment>(
   const favoriteService = Array.from(serviceCounts.entries()).sort(
     ([firstName, firstCount], [secondName, secondCount]) =>
       secondCount - firstCount || firstName.localeCompare(secondName),
-  )[0]?.[0] ?? null;
-  const lastCompletedAppointment = completedAppointments[0] ?? null;
-  const nextConfirmedAppointment = upcomingAppointments[0] ?? null;
+  ).at(0)?.[0] ?? null;
+  const lastCompletedAppointment = completedAppointments.at(0) ?? null;
+  const nextConfirmedAppointment = upcomingAppointments.at(0) ?? null;
   const completedVisits = completedAppointments.length;
 
   return {
