@@ -20,3 +20,31 @@
   -webkit-overflow-scrolling: touch;
   scroll-behavior: auto;
 }
+
+.sheet {
+  position: fixed;
+  inset: auto;
+  top: var(--select-viewport-top, 0px);
+  left: var(--select-viewport-left, 0px);
+  width: var(--select-viewport-width, 100%);
+  height: var(--select-viewport-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.sheet[open] { display: flex; flex-direction: column; animation: selection-reveal 150ms ease-out; }
+.sheet::backdrop { background: var(--background); }
+.sheetHeader {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet .options {
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+}
+@keyframes selection-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }

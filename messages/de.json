@@ -2793,7 +2793,9 @@
     "empty": "Keine Optionen gefunden",
     "loading": "Wird geladen…",
     "required": "Wähle eine Option, um fortzufahren.",
-    "clear": "Auswahl löschen"
+    "clear": "Auswahl löschen",
+    "close": "Auswahl schliessen",
+    "hideKeyboard": "Tastatur ausblenden"
   },
   "toast": {
     "success": "Erfolgreich",

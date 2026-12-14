@@ -2793,7 +2793,9 @@
     "empty": "No options found",
     "loading": "Loading…",
     "required": "Select an option to continue.",
-    "clear": "Clear selection"
+    "clear": "Clear selection",
+    "close": "Close selection",
+    "hideKeyboard": "Hide keyboard"
   },
   "toast": {
     "success": "Success",
