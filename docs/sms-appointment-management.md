@@ -1,5 +1,19 @@
 # Transactional SMS templates and existing appointment management
 
+## Appointment SMS preferences and rollout
+
+Apply `supabase/migrations/202612260002_sms_preferences.sql` to the database before releasing the application. This incremental migration extends the existing preferences table to support customer and normalized phone records, preserves withdrawals, imports documented booking consent and suppresses pending deliveries for withdrawn recipients. It also adds a hashed preference credential to each appointment SMS delivery. Historical admin consent explicitly limited to one booking stays with that booking. Existing Twilio settings, credentials and the scheduler are sufficient.
+
+Customers can consent during booking, or staff can record consent during appointment creation. Later appointments, including recurring appointments, inherit established preferences. Opening the localized SMS link displays the current preference. Changing the checkbox explicitly disables or enables appointment SMS. Withdrawal applies to the customer and destination number, including guest bookings. Already authorized provider submissions can still arrive.
+
+Every new appointment message includes a preference link in addition to its booking action. The 22-character secret is carried in the URL fragment and submitted in a same-origin POST. The link works for up to 90 days while the recipient is retained by the existing delivery history. Use a recent message or the signed-in profile for subsequent changes. SMS pricing and monthly quota reservations use the segment count of the complete message.
+
+For manual acceptance, use mock delivery with a consenting guest and a registered customer. Check confirmation, both reminders, rescheduling and cancellation in each language. Open a link while signed out, disable SMS, create another booking using the same number in a different format, and check the queue. Explicitly enable SMS and verify the next eligible booking. Use the existing email flow independently.
+
+## Earlier management-link rollout
+
+The examples below describe the previous message format.
+
 ## What is reused
 
 `createBookingCredentials()` still generates one random 32-byte/base64url token

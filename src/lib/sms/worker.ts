@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { getStoredBookingManagementUrl } from "@/lib/appointments/management";
 import { smsPublicLinks, syntheticSmsLinks } from "./links";
 import { parseContactPhone } from "@/lib/phone";
@@ -68,8 +69,14 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
       if(error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(error));
       processed++;continue;
      }
+     const preferenceToken = randomBytes(16).toString("base64url");
+     if (!job.is_test) links.preferencesUrl += "#" + preferenceToken;
+     const permissionArgs = {p_id:job.id,p_claim:job.claim_token,p_phone:phone};
      const body=smsText(job.kind as SmsKind,current.start,locale,links),estimate=smsSegments(body);
-     const {data:permission,error:permissionError}=await db.rpc("sms_authorize_dispatch",{p_id:job.id,p_claim:job.claim_token,p_phone:phone,p_segments:estimate.segments});if(permissionError)throw permissionError;
+     const {data:permission,error:permissionError}=await db.rpc(job.is_test ? "sms_authorize_dispatch" : "sms_dispatch_with_preference",{
+      ...permissionArgs,p_segments:estimate.segments,
+      ...job.is_test ? {} : {p_hash:createHash("sha256").update(preferenceToken).digest("hex")}
+     });if(permissionError)throw permissionError;
      if(permission!=="authorized")result={status:"SKIPPED",error:permission??"ineligible"};
      else result=await sendSms(phone,body,job.id,job.attempts,c.localLive?{adminId:adminTest!.userId,origin:adminTest!.origin,isTest:true}:undefined);
     }

@@ -5,21 +5,9 @@ import { getSiteMode } from "@/lib/site-mode";
 import { getSiteUrl } from "@/lib/auth/url";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import { displayFont, primaryFont } from "@/app/fonts/site";
+import "@/app/fonts/site.css";
 import "./globals.css";
-
-const displayFont = Cormorant_Garamond({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: "500",
-  adjustFontFallback: false,
-});
-
-const primaryFont = Inter({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-primary",
-});
 
 export const viewport: Viewport = { themeColor: "#0d0d0d" };
 

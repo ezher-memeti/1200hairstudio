@@ -8,7 +8,8 @@ export function smsPublicLinks(locale: Locale) {
   return {bookingUrl:getLocalizedSiteUrl("/#booking",locale),preferencesUrl:getLocalizedSiteUrl("/sms",locale)};
 }
 export function syntheticSmsLinks(locale: Locale, localLiveTest = false) {
-  const links={...smsPublicLinks(locale),managementUrl:getBookingManagementUrl(PREVIEW_TOKEN,locale)};
+  const base=smsPublicLinks(locale);
+  const links={...base,preferencesUrl:base.preferencesUrl+"#preview-not-a-real-key",managementUrl:getBookingManagementUrl(PREVIEW_TOKEN,locale)};
   if(!localLiveTest)return links;
   const canonical=(link:string)=>{const url=new URL(link);return new URL(url.pathname+url.search+url.hash,PRODUCTION_SITE_URL).href;};
   return {bookingUrl:canonical(links.bookingUrl),preferencesUrl:canonical(links.preferencesUrl),managementUrl:canonical(links.managementUrl)};

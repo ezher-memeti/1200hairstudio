@@ -23,7 +23,7 @@ export function smsText(kind:SmsKind,start:string,locale:Locale,links:{managemen
   : `1200 HAIRSTUDIO\n\nYour appointment on ${date} at ${time} has been cancelled.\n\nBook again:\n${links.bookingUrl}\n\nSMS opt-out: ${links.preferencesUrl}`;
  if(!links.managementUrl)throw new Error("management_link_unavailable");
  const texts=locale==='de'?{confirmation:"Dein Termin ist bestätigt.",reminder:"Wir erinnern dich an deinen bevorstehenden Termin.",rescheduled:"Dein Termin wurde verschoben."}:{confirmation:"Your appointment is confirmed.",reminder:"A friendly reminder of your upcoming appointment.",rescheduled:"Your appointment has been rescheduled."};
- return `1200 HAIRSTUDIO\n\n${texts[kind]}\n\n${date} | ${time}\n\n${locale==='de'?"Termin verwalten / SMS abbestellen:":"Manage appointment / SMS opt-out:"}\n${links.managementUrl}`;
+ return `1200 HAIRSTUDIO\n\n${texts[kind]}\n\n${date} | ${time}\n\n${locale==='de'?"Termin verwalten:":"Manage appointment:"}\n${links.managementUrl}\n\n${locale==="de"?"SMS abbestellen":"SMS opt-out"}: ${links.preferencesUrl}`;
 }
 
 export function maskSmsPhone(phone:string|null){return phone?`•••• ${phone.slice(-4)}`:"—";}

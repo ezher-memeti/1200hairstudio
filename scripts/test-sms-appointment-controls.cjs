@@ -6,7 +6,7 @@ function load(file,mocks={}){const m={exports:{}};new Function('require','module
  const phone=load('src/lib/phone.ts');assert.equal(phone.parseContactPhone('71777020'),null);assert.equal(phone.parseContactPhone('71777020','CH'),null);assert.equal(phone.parseContactPhone('71777020','MK').number,'+38971777020');for(const x of ['079 123 45 67','0041791234567','+41 (79) 123-45-67'])assert.equal(phone.parseContactPhone(x).number,'+41791234567');assert.equal(phone.canonicalContactPhone('71777020'),'71777020');assert.equal(phone.parseContactPhone('invalid'),null);
 
  let cfg={ready:true,mode:'live',environment:'production',localLive:false,countries:['CH','MK'],testOnly:false,recipients:[]},pref={enabled:true},settings={enabled:true,confirmation:true,environment:'production',delivery_mode:'live'},rpcError=false;
- const eligibility=load('src/lib/sms/appointment.ts',{'./config':{smsConfiguration:()=>cfg},'@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{const x={select:()=>x,eq:()=>x,single:async()=>({data:settings,error:rpcError?{code:'PGRST202'}:null}),maybeSingle:async()=>({data:pref,error:null})};return x;}})}}).appointmentSmsEligibility;
+ const eligibility=load('src/lib/sms/appointment.ts',{'./config':{smsConfiguration:()=>cfg},'@/lib/supabase/admin':{createAdminClient:()=>({rpc:async()=>({data:pref?.enabled??null,error:null}),from:table=>{const x={select:()=>x,eq:()=>x,single:async()=>({data:settings,error:rpcError?{code:'PGRST202'}:null}),maybeSingle:async()=>({data:pref,error:null})};return x;}})}}).appointmentSmsEligibility;
  assert.equal((await eligibility('customer','+41791234567')).eligible,true);assert.equal((await eligibility('customer','+38971777020')).eligible,true);assert.equal((await eligibility('customer','71777020')).reason,'INVALID_PHONE_NUMBER');cfg.countries=['CH'];assert.equal((await eligibility('customer','+38971777020')).reason,'UNSUPPORTED_COUNTRY');
  pref=null;assert.equal((await eligibility('customer','+41791234567')).canRecordConsent,true);pref={enabled:false};assert.equal((await eligibility('customer','+41791234567')).reason,'CUSTOMER_OPTED_OUT');pref={enabled:true};cfg.testOnly=true;assert.equal((await eligibility('customer','+41791234567')).reason,'LIVE_TEST_RESTRICTION');cfg.testOnly=false;settings.enabled=false;assert.equal((await eligibility('customer','+41791234567')).reason,'SMS_DISABLED');settings.enabled=true;rpcError=true;await assert.rejects(eligibility('customer','+41791234567'));rpcError=false;
  let role='admin',signedIn=true,lookups=0;
@@ -15,7 +15,7 @@ function load(file,mocks={}){const m={exports:{}};new Function('require','module
  signedIn=false;assert.equal((await api.POST(req())).status,401);signedIn=true;role='customer';assert.equal((await api.POST(req())).status,403);assert.equal(lookups,0);role='admin';assert.equal((await api.POST(req())).status,200);assert.equal(lookups,1);const cross=req();cross.headers.set('origin','https://untrusted.invalid');assert.equal((await api.POST(cross)).status,400);
  const db=new PGlite(),q=async(s,a=[])=>(await db.query(s,a)).rows,actor='00000000-0000-4000-8000-000000000099';
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create function auth.uid() returns uuid language sql as $$select '${actor}'::uuid$$;create table auth.users(id uuid primary key,email text,deleted_at timestamptz);create table profiles(id uuid primary key,role text);create table customers(id uuid primary key,is_registered boolean,phone text,preferred_locale text);create table appointments(id uuid primary key default gen_random_uuid(),customer_id uuid references customers,customer_phone text,guest_phone text,booking_source text,start_at timestamptz,end_at timestamptz,status text default 'confirmed',booking_locale text default 'en',created_at timestamptz default now());insert into profiles values('${actor}','admin');`);
- for(const f of ['202611250003_auth_form_validation.sql','202612070001_twilio_sms.sql','202612080002_sms_automatic_production.sql','202612080004_admin_sms_confirmation_controls.sql'])await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
+ for(const f of ['202611250003_auth_form_validation.sql','202612070001_twilio_sms.sql','202612080002_sms_automatic_production.sql','202612080004_admin_sms_confirmation_controls.sql','202612260002_sms_preferences.sql'])await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
  await q("select sms_save_settings($1,'production','live')",[JSON.stringify({enabled:true,confirmation:true,reminder:true,reminder_minutes:1440,second_reminder:false,second_minutes:120,rescheduled:true,cancelled:true,monthly_limit:100})]);
  const c='00000000-0000-4000-8000-000000000001';await q("insert into customers values($1,true,'+41791234567','de')",[c]);await q('select sms_set_customer_preference($1,true)',[c]);
  async function booking({customer=c,consent=false,sms=true,source='admin'}={}){return(await q("insert into appointments(customer_id,guest_phone,booking_source,start_at,end_at,sms_opt_in,sms_confirmation_requested) values($1,'+38971777020',$2,now()+interval '48 hours',now()+interval '49 hours',$3,$4) returning id",[customer,source,consent,sms]))[0].id;}
@@ -24,7 +24,7 @@ function load(file,mocks={}){const m={exports:{}};new Function('require','module
  const guest=await booking({customer:null,consent:true});assert.equal((await q("select * from sms_queue where appointment_id=$1 and status='PENDING'",[guest])).length,2);assert.equal((await q('select sms_consent_source,sms_consent_recorded_by from appointments where id=$1',[guest]))[0].sms_consent_recorded_by,actor);
  await q('select sms_set_customer_preference($1,false)',[c]);const opted=await booking({consent:true});assert.equal((await q('select sms_has_consent($1) ok',[opted]))[0].ok,false);assert.equal((await q('select provider_error from sms_queue where appointment_id=$1',[opted]))[0].provider_error,'CUSTOMER_OPTED_OUT');assert.equal((await q('select enabled from sms_customer_preferences where customer_id=$1',[c]))[0].enabled,false);
  for(const source of ['customer',null]){const id=await booking({source,customer:null,consent:true});assert.equal((await q('select sms_has_consent($1) ok',[id]))[0].ok,true,'public guest booking retained');}
- const renewed=await booking({customer:c,source:'customer',consent:true});assert.equal((await q("select * from sms_queue where appointment_id=$1 and status='SKIPPED'",[renewed])).length,0,'existing explicit customer renewal semantics have no contradictory skipped row');
+ const renewed=await booking({customer:c,source:'customer',consent:true});assert.equal((await q("select * from sms_queue where appointment_id=$1 and status='SKIPPED'",[renewed])).length,1,'booking consent cannot overwrite account withdrawal');
  await q("update profiles set role='customer' where id=$1",[actor]);await assert.rejects(booking({customer:null,consent:true}),/admin_consent_unauthorized/);await q("update profiles set role='admin' where id=$1",[actor]);
  // Consent withdrawal after enqueue is still checked at claim/dispatch time.
  const guestJob=(await q("select id from sms_queue where appointment_id=$1 and kind='confirmation' and status='PENDING'",[guest]))[0];assert(guestJob);
@@ -33,6 +33,23 @@ function load(file,mocks={}){const m={exports:{}};new Function('require','module
  const retired='00000000-0000-4000-8000-000000000088';await q('insert into sms_development_appointments values($1)',[retired]);await q("insert into appointments(id,booking_source,guest_phone,start_at,end_at,sms_opt_in) values($1,'customer','+41791234567',now()+interval '48 hours',now()+interval '49 hours',true)",[retired]);assert.equal((await q('select * from sms_queue where appointment_id=$1',[retired])).length,0,'retired development records remain excluded');
  const old=(await q("insert into appointments(start_at,end_at,sms_opt_in,created_at) values(now()+interval '48 hours',now()+interval '49 hours',true,'2020-01-01') returning id"))[0].id;assert.equal((await q('select * from sms_queue where appointment_id=$1',[old])).length,0,'no historical activation backfill');
  for(const roleName of ['anon','authenticated']){await db.exec('set role '+roleName);await assert.rejects(q('select sms_enqueue($1)',[guest]));await assert.rejects(q('select * from sms_customer_preferences'));await db.exec('reset role');}
+ // Both creation paths establish preference in the same insert transaction.
+ for(const source of ['customer','admin']){
+  const cid=require('node:crypto').randomUUID(),num=source==='customer'?'+41791111111':'+41792222222';
+  await q("insert into customers values($1,true,$2,'en')",[cid,num]);
+  const first=await booking({customer:cid,source,consent:true});
+  assert.equal((await q("select enabled from sms_customer_preferences where customer_id=$1",[cid]))[0].enabled,true);
+  assert.equal((await q("select count(*)::int n from sms_queue where appointment_id=$1 and kind='confirmation' and status='PENDING'",[first]))[0].n,1);
+  // Recurring occurrences supply a customer ID and rely on established consent.
+  const occurrence=await booking({customer:cid,source,consent:false});
+  assert.equal((await q('select sms_has_consent($1) ok',[occurrence]))[0].ok,true);
+  await q("select sms_apply_preference($1,$2,false)",[cid,num]);
+  const other=require('node:crypto').randomUUID();
+  await q("insert into customers values($1,true,$2,'de')",[other,num]);
+  const shared=await booking({customer:other,source,consent:true});
+  assert.equal((await q('select sms_has_consent($1) ok',[shared]))[0].ok,false);
+  assert.equal((await q("select count(*)::int n from sms_queue where customer_id=$1 and status='PENDING'",[cid]))[0].n,0);
+ }
  await db.close();
  // Real after() registration, mocked queue and worker. Local/preview live cannot dispatch appointments.
  let callbacks=[],calls=[],config={ready:true,mode:'live',environment:'production',localLive:false};const chain={select:()=>chain,eq:()=>chain,lte:()=>chain,limit:async()=>({data:[{id:'new-due-job'}],error:null})};

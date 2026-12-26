@@ -1,23 +1,12 @@
 import { redirect } from "@/i18n/server";
-import { DM_Sans, Manrope } from "next/font/google";
+import { adminDisplayFont, adminPrimaryFont } from "@/app/fonts/admin";
+import "@/app/fonts/admin.css";
 import LoginForm from "@/components/admin/LoginForm";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import { getCurrentUserRole } from "@/lib/auth/customer";
 
 import { isPushId } from "@/lib/push/preferences";
-
-const adminDisplayFont = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-admin-display",
-  weight: ["500", "600", "700"],
-});
-
-const adminPrimaryFont = Manrope({
-  subsets: ["latin"],
-  variable: "--font-admin-primary",
-  weight: ["400", "500", "600", "700"],
-});
 
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ push?: string }> }) {
   const intent = (await searchParams).push;
