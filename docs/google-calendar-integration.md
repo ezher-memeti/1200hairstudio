@@ -1,12 +1,14 @@
 > Background-processing upgrade: apply the incremental migrations and rollout in [background-processing.md](./background-processing.md). The updated scheduler scripts require those migrations. Original setup SQL remains historical; do not rerun it on production.
 
-# Google Calendar → Apple Calendar integration
+# Google Calendar integration
+
+For direct Apple subscriptions, see [Studio Calendar](admin-calendar-ux.md). Google setup is optional.
 
 > Existing working production installation: for the Settings page relocation, apply **only** `202611290002_calendar_settings_route.sql` and follow [the incremental rollout guide](google-calendar-settings-relocation.md). Do not rerun the original migration, reconnect the account or change the scheduler.
 
 ## Implementation and safety boundary
 
-Optional one-way synchronization: Supabase appointments → durable SQL queue → protected Next.js worker → **1200 HAIRSTUDIO — Appointments**, a dedicated secondary Google calendar. Apple Calendar displays that same calendar through the owner's Google account. There is no Apple OAuth, CalDAV, inbound webhook or appointment mutation from calendar data. Gmail and event-driven admin push are unchanged.
+Optional one-way synchronization: Supabase appointments → durable SQL queue → protected Next.js worker → **1200 HAIRSTUDIO — Appointments**, a dedicated secondary Google calendar. Apple Calendar can also display that Google calendar through the owner's account. There is no Apple OAuth, CalDAV, inbound webhook or appointment mutation from calendar data. Gmail and event-driven admin push are unchanged.
 
 **Nothing in this change applies hosted SQL, changes Google Cloud, authorizes an account, deploys the application or creates live events.** Enable only after the manual review and rollout below. When `GOOGLE_CALENDAR_ENABLED` is absent/false, the UI explains configuration and the worker exits without querying integration tables. Bookings never depend on Google being available.
 
@@ -153,7 +155,7 @@ Use **Refresh** to refresh status (no UI polling), **Sync now** to enqueue recon
 
 Disconnect requires confirmation, disables/fences new work, drains leases, then deletes only that integration's encrypted credential. If draining, wait and confirm again. Existing Google events/calendar and historical mappings remain; no remote deletion or grant revocation occurs. To remove the external calendar yourself, open Google Calendar → Settings → select the dedicated calendar → Remove calendar → Delete, after disconnecting and confirming that its events are no longer needed. This does not delete Supabase appointments.
 
-## 5. Apple Calendar (manual owner/device steps)
+## 5. Optional display of the Google calendar on Apple devices
 
 On current iPhone/iPad: **Settings → Apps → Calendar → Calendar Accounts → Add Account → Google**, sign in to the **same** Google account, enable **Calendars**. In Apple Calendar → Calendars, select **1200 HAIRSTUDIO — Appointments**. Menu wording differs on older iOS (Settings → Calendar → Accounts).
 

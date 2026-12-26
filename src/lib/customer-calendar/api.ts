@@ -1,3 +1,4 @@
+import { subscriptionUrls } from "@/lib/calendar/subscription";
 import "server-only";
 import { syncCalendarIncrementally } from "@/lib/background/incremental-calendar";
 import { readCustomerCalendarStatus } from "./status";
@@ -130,12 +131,7 @@ export async function customerCalendarApi(
         sub.encrypted_token,
         secretContext("subscription", config.environment, customer.id, sub.id),
       );
-      const https = `${config.origin}/api/calendar/customer-feed/${plain}`;
-      return customerJson({
-        success: true,
-        https,
-        webcal: https.replace(/^https?:/, "webcal:"),
-      });
+      return customerJson({ success: true, ...subscriptionUrls(config.origin, "customer", plain) });
     }
     if (action === "revoke") {
       await ccRpc(db, "cc_revoke_subscription", {

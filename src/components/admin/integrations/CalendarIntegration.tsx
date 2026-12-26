@@ -6,30 +6,13 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
-import AppleCalendarGuide from "./AppleCalendarGuide";
+import AdminAppleCalendar from "./AdminAppleCalendar";
 import { CalendarDays, RefreshCw, TriangleAlert, X } from "lucide-react";
-const root = "/api/admin/integrations/google-calendar";
-export async function calendarRequest(
-  action: string,
-  body?: object,
-  query = "",
-) {
-  const response = await fetch(`${root}/${action}${query}`, {
-    method: body ? (action === "settings" ? "PATCH" : "POST") : "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: body
-      ? { "Content-Type": "application/json", "x-calendar-admin": "1" }
-      : {},
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data = await response.json();
-  if (!response.ok || !data.success)
-    throw new Error(data.code || "unavailable");
-  return data;
-}
+import { calendarRequest, googleCalendarRoot as root } from "@/lib/admin-calendar/client";
+export { calendarRequest } from "@/lib/admin-calendar/client";
 type Status = {
   configured: boolean;
+  localDisabled?: boolean;
   environment?: string;
   integration: {
     status: string;
@@ -408,7 +391,7 @@ export default function CalendarIntegration({
             {ux("google")}
           </h3>
           <p role="status" className="text-xs text-foreground-muted">
-            {ux(connectionLabel)}
+            {ux(data?.localDisabled && !loadFailed ? "googleLocalDisabled" : connectionLabel)}
           </p>
           {ready && (
             <p className="break-words text-sm text-foreground">
@@ -485,9 +468,9 @@ export default function CalendarIntegration({
             </div>
           )}
         </div>
-        <AppleCalendarGuide providerCard />
+        <AdminAppleCalendar />
       </div>
-      {!data?.configured && data && (
+      {data && !data.configured && !data.localDisabled && (
         <p className="text-xs leading-5 text-foreground-secondary">
           {ux("unavailableHelp")}
         </p>
@@ -545,7 +528,7 @@ export default function CalendarIntegration({
             <RefreshCw size={14} aria-hidden="true" />
             {t("refresh")}
           </button>
-          {data && !data.configured && (
+          {data && !data.configured && !data.localDisabled && (
             <p className="text-xs leading-5 text-foreground-secondary">
               {t("configuration")}
             </p>

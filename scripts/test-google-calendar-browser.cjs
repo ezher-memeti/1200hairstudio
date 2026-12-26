@@ -37,7 +37,7 @@ const root = process.cwd(),
                   ? "export const useSearchParams=()=>new URLSearchParams(location.search);"
                   : a.path === "next/link"
                     ? "export const useLinkStatus=()=>({pending:false});"
-                    : "import React from'react';export const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;",
+                    : "import React from'react';export const useRouter=()=>({}),usePathname=()=>location.pathname;export const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;",
               loader: "tsx",
               resolveDir: root,
             }));
@@ -128,6 +128,7 @@ const root = process.cwd(),
       const state = {
           success: true,
           configured: scenario !== "unconfigured",
+          localDisabled: scenario === "unconfigured",
           environment: "production",
           integration: ["disconnected", "unconfigured"].includes(scenario)
             ? null
@@ -170,7 +171,24 @@ const root = process.cwd(),
           pending: 4,
           failed: 1,
         };
+      window.open = url => { window.__opened=url; };
+      Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.__copied=value}}});
+      let apple={active:false,confirmed:false,id:null,testOnly:scenario==="unconfigured"};
       window.fetch = async (url, options = {}) => {
+        if(String(url).includes("/apple-calendar/")){
+          const action=url.split("/").at(-1);
+          if(action==="status")return Response.json({success:true,apple});
+          const body=JSON.parse(options.body);
+          window.__actions.push({action,body,headers:options.headers});
+          if(action==="apple"||action==="rotate"){
+            apple={active:true,confirmed:false,id:action};
+            const https="https://studio.test/api/calendar/admin-feed/"+(action==="apple"?"a":"b").repeat(43);
+            return Response.json({success:true,apple,https,webcal:https.replace("https:","webcal:")});
+          }
+          if(action==="confirm-apple")apple.confirmed=true;
+          if(action==="revoke")apple={active:false,confirmed:false,id:null};
+          return Response.json({success:true,apple});
+        }
         const isCustomer = String(url).includes("/customer-calendar/");
         if (!options.method || options.method === "GET") {
           window.__reads++;
@@ -248,7 +266,7 @@ const root = process.cwd(),
             name: u.studio,
             exact: true,
           }),
-          advanced = studio.locator("details"),
+          advanced = studio.locator("details").filter({hasText:u.advanced}),
           customer = page
             .locator("section")
             .filter({
@@ -298,7 +316,40 @@ const root = process.cwd(),
             "noopener noreferrer",
           );
         }
+        if (scenario === "unconfigured") {
+          await studio.getByText(u.googleLocalDisabled, {exact:true}).waitFor();
+          await studio.getByText(u.appleTestOnly, {exact:true}).waitFor();
+          const ux=require("../messages/"+locale+".json").calendarUx;
+          const button=name=>studio.getByRole("button",{name,exact:true});
+          await button(c.connectApple).click();
+          await studio.getByRole("textbox").waitFor();
+          assert.match(await page.evaluate(()=>window.__opened),/^webcal:\/\/studio.test\/api\/calendar\/admin-feed\/a{43}$/);
+          await button(u.copyLink).click();
+          assert.equal(await page.evaluate(()=>window.__copied),await studio.getByRole("textbox").inputValue());
+          await button(ux.confirmApple).click();
+          await studio.getByText(ux.appleConfirmedShort,{exact:true}).waitFor();
+          await button(u.regenerate).click();
+          await page.keyboard.press("Escape");
+          assert.equal(await page.getByRole("dialog").count(),0);
+          await button(u.regenerate).click();
+          await page.getByRole("dialog").getByText(c.confirm,{exact:true}).click();
+          await button(ux.confirmApple).waitFor();
+          assert.match(await studio.getByRole("textbox").inputValue(),/b{43}$/);
+          for(const width of [320,390,768,1024,1440]){
+            await page.setViewportSize({width,height:1000});
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+          }
+          await button(c.disconnect).click();
+          await page.getByRole("dialog").getByText(c.confirm,{exact:true}).click();
+          await button(c.connectApple).waitFor();
+          assert.equal(await studio.getByRole("textbox").count(),0);
+          assert.deepEqual(await page.evaluate(()=>window.__actions.map(a=>a.action)),["apple","confirm-apple","rotate","revoke"]);
+        }
         if (scenario === "disconnected") {
+          await studio.getByRole("button",{name:u.copyLink,exact:true}).click();
+          await studio.getByRole("textbox").waitFor();
+          assert.equal(await page.evaluate(()=>window.__opened),undefined);
+          assert.equal(await page.evaluate(()=>window.__copied),await studio.getByRole("textbox").inputValue());
           assert.equal(
             await studio
               .getByRole("link", { name: m.connect, exact: true })
@@ -351,64 +402,6 @@ const root = process.cwd(),
             await page.evaluate(() => window.__actions[1].body),
             { enabled: true },
           );
-          const apple = studio.getByRole("button", {
-            name: u.appleSetup,
-            exact: true,
-          });
-          assert.equal(await apple.getAttribute("aria-expanded"), "false");
-          await apple.focus();
-          await page.keyboard.press("Space");
-          assert.equal(await apple.getAttribute("aria-expanded"), "true");
-          const ios = studio.getByRole("tab", {
-              name: m.appleGuide.ios.label,
-              exact: true,
-            }),
-            mac = studio.getByRole("tab", {
-              name: m.appleGuide.mac.label,
-              exact: true,
-            });
-          assert.equal(await ios.getAttribute("aria-selected"), "true");
-          await ios.focus();
-          await page.keyboard.press("ArrowRight");
-          assert.equal(await mac.getAttribute("aria-selected"), "true");
-          assert.equal(
-            await studio.getByRole("tabpanel").locator("li").count(),
-            3,
-          );
-          await page.keyboard.press("Home");
-          assert.equal(await ios.getAttribute("aria-selected"), "true");
-          for (const width of [320, 390, 768, 1024, 1440]) {
-            await page.setViewportSize({ width, height: 1000 });
-            assert(
-              await page.evaluate(
-                () => document.documentElement.scrollWidth <= innerWidth,
-              ),
-            );
-          }
-          assert.equal(
-            await studio
-              .getByRole("link", { name: m.googleSupport })
-              .getAttribute("href"),
-            "https://calendar.google.com/calendar/syncselect",
-          );
-          assert.equal(
-            await studio
-              .getByRole("link", { name: m.appleSupport })
-              .getAttribute("target"),
-            "_blank",
-          );
-          const region = page.locator(
-            '[id="' + (await apple.getAttribute("aria-controls")) + '"]',
-          );
-          await page.emulateMedia({ reducedMotion: "reduce" });
-          assert.equal(
-            await region.evaluate(
-              (el) => getComputedStyle(el).transitionProperty,
-            ),
-            "none",
-          );
-          await apple.click();
-          await page.emulateMedia({ reducedMotion: "no-preference" });
           await advanced.locator("summary").click();
           assert(
             await studio.getByText(m.lastSync, { exact: true }).isVisible(),
@@ -419,7 +412,7 @@ const root = process.cwd(),
           await advanced
             .getByRole("checkbox", { name: m.names, exact: true })
             .check();
-          await advanced.getByRole("combobox").click();await page.getByRole("option",{name:m.en,exact:true}).click();
+          await advanced.getByRole("combobox",{name:m.language}).click();await page.getByRole("option",{name:m.en,exact:true}).click();
           const before = await page.evaluate(() => window.__actions.length);
           await advanced
             .getByRole("button", { name: m.save, exact: true })
@@ -648,7 +641,7 @@ const root = process.cwd(),
           : process.env.MOBILE === "1"
             ? "mobile Chromium"
             : "desktop Chromium") +
-        " actual admin page components EN/DE, 320–1440: Studio/Customer separation, collapsed advanced/statistics, first-click connect/reconnect, pause/resume isolated payloads, unchanged calendars, dialogs/Escape, uncertainty/recovery/replacement safeguards, Apple device/keyboard/reduced-motion guide, bounded activity/retry, customer provider/reminder persistence and compact appointment control. Mock API only, no Google writes. Previews: " +
+        " actual admin page components EN/DE, 320–1440: Studio/Customer separation, collapsed advanced/statistics, first-click connect/reconnect, pause/resume isolated payloads, unchanged calendars, dialogs/Escape, uncertainty/recovery/replacement safeguards, direct Apple subscription without Google, copy, confirmation, rotation and revocation, bounded activity/retry, customer provider/reminder persistence and compact appointment control. Mock API only, no Google writes. Previews: " +
         temp,
     );
   } finally {

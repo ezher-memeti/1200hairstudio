@@ -19,6 +19,11 @@ export async function handleCalendar(request: Request, action: CalendarAction) {
     const { user, role } = await getCurrentUserRole();
     if (!user) return json({ success: false, code: "unauthenticated" }, 401);
     if (role !== "admin") return json({ success: false, code: "forbidden" }, 403);
+    // Local development intentionally excludes live Google credentials and calendars.
+    if (action === "status" && process.env.NODE_ENV === "development" &&
+        process.env.VERCEL_ENV !== "production" && process.env.GOOGLE_CALENDAR_ALLOW_NONPRODUCTION !== "true") {
+      return json({ success: true, configured: false, localDisabled: true, integration: null, pending: 0, failed: 0, activity: [] });
+    }
     const config = configuration();
     if (!config) return action === "status" ? json({ success: true, configured: false, integration: null, pending: 0, failed: 0, activity: [] }) : json({ success: false, code: "configuration" }, 503);
     const db = createAdminClient(), integration = await integrationFor(db, config.environment);

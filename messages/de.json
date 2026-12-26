@@ -2178,10 +2178,6 @@
     "delete": "Externen Eintrag löschen",
     "reference": "Buchungsreferenz",
     "result": "Ergebnis",
-    "appleHeading": "Apple Kalender",
-    "oneWay": "Verwalte Termine nur im Studio-Dashboard. Externe Änderungen aktualisieren Buchungen nicht und können beim Abgleich wiederhergestellt werden.",
-    "appleSupport": "Einrichtung bei Apple",
-    "googleSupport": "Google-Kalender synchronisieren",
     "confirmTitle": "Kalenderaktion bestätigen",
     "disconnectHelp": "Die Synchronisierung wird gestoppt und die gespeicherten Kalender-OAuth-Zugangsdaten werden entfernt, sobald aktive Worker beendet sind. Bestehende Einträge und Zuordnungen bleiben erhalten. Die Google-Freigabe wird nicht widerrufen. Den eigenen Kalender kannst du manuell in Google Kalender löschen.",
     "replaceHelp": "Fehlenden oder nicht wiederherstellbaren Kalender ersetzen? Bestehende externe Einträge bleiben erhalten und müssen allenfalls manuell bereinigt werden. Ein neuer Kalender wird im selben verifizierten Konto erstellt. Prüfe bei unklarer Erstellung zuerst, ob der Kalender bereits existiert.",
@@ -2225,58 +2221,7 @@
     "appointment": "Google-Kalender-Synchronisierung",
     "privacy": "Einträge sind privat und als beschäftigt markiert. Es werden keine Einladungen versendet.",
     "nonproduction": "Isolierte Testintegration. Nur ausdrücklich freigegebene synthetische Termin-IDs dürfen verarbeitet werden.",
-    "connectionHelp": "Schliesse die Autorisierung im selben angemeldeten Browser ab. Öffnet die installierte App Safari, melde dich dort im Admin-Dashboard an und starte die Verbindung dort. Kehre anschliessend hierher zurück und aktualisiere den Status.",
-    "appleGuide": {
-      "intro": "Zeige den Studio-Kalender über dein verbundenes Google-Konto in Apple Kalender an.",
-      "toggle": "Einrichtungsanleitung für Apple Kalender",
-      "device": "Gerät auswählen",
-      "deviceLimit": "Die Website kann die Einrichtung von Apple Kalender auf deinem Gerät und den Aktualisierungszeitpunkt nicht prüfen.",
-      "troubleHeading": "Kalender wird nicht angezeigt?",
-      "trouble": {
-        "account": "Prüfe, ob du mit demselben Google-Konto angemeldet bist, das hier verbunden ist.",
-        "sync": "Aktiviere den eigenen Kalender in den Synchronisierungseinstellungen von Google Kalender.",
-        "refresh": "Aktualisiere oder öffne Apple Kalender nach den Änderungen erneut.",
-        "timing": "Apple und Google bestimmen das Aktualisierungsintervall. Änderungen erscheinen möglicherweise etwas später."
-      },
-      "ios": {
-        "label": "iPhone / iPad",
-        "steps": {
-          "accounts": {
-            "title": "Kalenderaccounts öffnen",
-            "body": "Einstellungen → Apps → Kalender → Kalenderaccounts. Bei älteren iOS-Versionen: Einstellungen → Kalender → Accounts."
-          },
-          "google": {
-            "title": "Google-Konto hinzufügen",
-            "body": "Wähle Account hinzufügen → Google und melde dich mit dem verbundenen Studio-Konto an."
-          },
-          "enable": {
-            "title": "Kalender aktivieren",
-            "body": "Aktiviere Kalender für dieses Google-Konto."
-          },
-          "select": {
-            "title": "Studio-Kalender auswählen",
-            "body": "Öffne Apple Kalender → Kalender und wähle «1200 HAIRSTUDIO — Appointments» aus."
-          }
-        }
-      },
-      "mac": {
-        "label": "Mac",
-        "steps": {
-          "accounts": {
-            "title": "Google-Konto hinzufügen",
-            "body": "Systemeinstellungen → Internetaccounts → Account hinzufügen → Google oder Kalender → Account hinzufügen. Melde dich mit dem verbundenen Studio-Konto an."
-          },
-          "enable": {
-            "title": "Kalender aktivieren",
-            "body": "Aktiviere Kalender für das Google-Konto unter Internetaccounts."
-          },
-          "select": {
-            "title": "Studio-Kalender auswählen",
-            "body": "Öffne Kalender und wähle «1200 HAIRSTUDIO — Appointments» in der Seitenleiste aus."
-          }
-        }
-      }
-    }
+    "connectionHelp": "Schliesse die Autorisierung im selben angemeldeten Browser ab. Öffnet die installierte App Safari, melde dich dort im Admin-Dashboard an und starte die Verbindung dort. Kehre anschliessend hierher zurück und aktualisiere den Status."
   },
   "reviewCta": {
     "heading": "Dein Erlebnis zählt.",
@@ -2408,11 +2353,14 @@
     "appleConfirmedShort": "Einrichtung von dir bestätigt",
     "eventIntro": "Dein Termin bei 1200 HAIRSTUDIO.",
     "serviceLabel": "Dienstleistung",
-    "referenceLabel": "Buchungsreferenz"
+    "referenceLabel": "Buchungsreferenz",
+    "appleDisconnected": "Apple Kalender getrennt."
   },
   "adminCalendarUx": {
+    "googleLocalDisabled": "Google Kalender ist für die lokale Entwicklung deaktiviert.",
+    "appleTestOnly": "Testmodus. In diesem Abonnement erscheinen nur ausdrücklich ausgewählte Testtermine.",
     "studio": "Studiokalender",
-    "intro": "Verbinde den Studiokalender einmalig und wähle, ob Termine automatisch synchronisiert werden.",
+    "intro": "Wähle Google Kalender oder Apple Kalender für alle Studiotermine. Beide funktionieren unabhängig voneinander.",
     "google": "Google Kalender",
     "manage": "Kalender verwalten",
     "automatic": "Automatische Terminsynchronisierung",
@@ -2425,7 +2373,7 @@
     "connected": "Verbunden",
     "reconnect": "Erneute Verbindung erforderlich",
     "unavailable": "Vorübergehend nicht verfügbar",
-    "unavailableHelp": "Die Kalenderverbindung ist derzeit nicht verfügbar. Prüfe die Einrichtung mit deiner Administration.",
+    "unavailableHelp": "Google Kalender ist derzeit nicht verfügbar.",
     "reconnectHelp": "Verbinde dasselbe Google-Konto erneut, um die Verbindung wiederherzustellen.",
     "recoveryHelp": "Der Studiokalender konnte nicht bestätigt werden. Prüfe die Wiederherstellungsoptionen, bevor du einen weiteren Kalender erstellst.",
     "connectingHelp": "Schliesse die Google-Autorisierung im ursprünglichen Browser ab. Aktualisiere den Status, falls die Einrichtung unterbrochen wurde.",
@@ -2435,7 +2383,6 @@
     "advanced": "Erweiterte Einstellungen und Diagnose",
     "lastAttempt": "Letzter Synchronisierungsversuch",
     "detailedStatus": "Detaillierter Synchronisierungsstatus",
-    "appleSetup": "Apple Kalender einrichten",
     "queued": "Terminsynchronisierung angefordert.",
     "customers": "Kundenkalender",
     "customersIntro": "Wähle, welche Kalenderverbindungen Kunden nutzen können. Bestehende Verbindungen bleiben erhalten.",
@@ -2457,7 +2404,10 @@
     "requestFailed": "Die Kalenderanfrage konnte nicht abgeschlossen werden. Versuche es erneut oder prüfe die Verbindung.",
     "updating": "Synchronisierungseinstellung wird gespeichert…",
     "customerAttention": "Einige Kundenkalender benötigen Aufmerksamkeit. Öffne die Integrationsstatistik zur Überprüfung.",
-    "draining": "Die Synchronisierung wird angehalten. Warte einen Moment, aktualisiere den Status und versuche es erneut."
+    "draining": "Die Synchronisierung wird angehalten. Warte einen Moment, aktualisiere den Status und versuche es erneut.",
+    "appleConsent": "Abonniere alle Studiotermine über einen privaten Link. Apple bestimmt, wann aktualisiert wird. Halte den Link geheim.",
+    "regenerate": "Link neu erstellen",
+    "copyLink": "Abonnementlink kopieren"
   },
   "recoveryOtp": {
     "steps": "Schritte zur Passwortwiederherstellung",

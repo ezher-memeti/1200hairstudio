@@ -14,14 +14,7 @@ import { validSubscriptionToken } from "./crypto";
 import { ccRpc } from "./store";
 import { customerCalendarFeed } from "./ical";
 import type { CalendarDisplay, CustomerCalendarAppointment } from "./events";
-const headers = {
-  "Cache-Control": "private, no-store, max-age=0",
-  Pragma: "no-cache",
-  "X-Robots-Tag": "noindex, nofollow, noarchive",
-  "Referrer-Policy": "no-referrer",
-  "Content-Security-Policy": "default-src 'none'",
-  "X-Content-Type-Options": "nosniff",
-};
+import { feedHeaders as headers } from "@/lib/calendar/subscription";
 export async function customerFeed(token: string) {
   const unavailable = () => new Response(null, { status: 404, headers });
   try {

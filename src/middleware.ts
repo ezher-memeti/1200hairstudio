@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
     "/api/internal/appointment-reminder-email",
   ].includes(request.nextUrl.pathname)) return NextResponse.next();
   // Private subscription feeds authenticate their opaque bearer token, never a browser session.
-  if (/^\/api\/calendar\/customer-feed\/[^/]+\/?$/.test(request.nextUrl.pathname)) return NextResponse.next();
+  if (/^\/api\/calendar\/(?:customer|admin)-feed\/[^/]+\/?$/.test(request.nextUrl.pathname)) return NextResponse.next();
   // Public PWA resources must never be localized or require a browser session.
   if (["/sw.js", "/manifest.webmanifest"].includes(request.nextUrl.pathname)) return NextResponse.next();
   // Meta authenticates this exact callback with the verification token/HMAC,

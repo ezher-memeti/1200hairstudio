@@ -31,7 +31,7 @@ export function foldCalendarLine(value: string) {
   lines.push(line);
   return lines.join("\r\n");
 }
-function timestamp(value: string) {
+export function timestamp(value: string) {
   if (!Number.isFinite(Date.parse(value)))
     throw new Error("invalid_calendar_date");
   return new Date(value)

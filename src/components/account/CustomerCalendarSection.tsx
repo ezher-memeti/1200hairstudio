@@ -1,4 +1,5 @@
 "use client";
+import AppleCalendarCard from "@/components/shared/AppleCalendarCard";
 import CustomerCalendarHistory from "./CustomerCalendarHistory";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -6,10 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import {
   CalendarDays,
-  Check,
-  Copy,
   Info,
-  Link2,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -48,13 +46,10 @@ export default function CustomerCalendarSection() {
   const [data, setData] = useState<CustomerCalendarStatus | null>(null),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [urls, setUrls] = useState<{ https: string; webcal: string } | null>(null),
-    [copied, setCopied] = useState(false),
     [confirm, setConfirm] = useState<
-      "disconnect" | "revoke" | "rotate" | "replace" | "verify" | null
+      "disconnect" | "replace" | "verify" | null
     >(null),
     dialog = useRef<HTMLDialogElement>(null),
-    urlField = useRef<HTMLInputElement>(null),
     loadSequence = useRef(0);
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -63,7 +58,6 @@ export default function CustomerCalendarSection() {
       if (sequence !== loadSequence.current) return;
       setData(s);
       setNotice((current) => (current === "unavailable" ? "" : current));
-      if (!s.apple.active || !s.appleEnabled) setUrls(null);
     } catch {
       if (sequence === loadSequence.current) setNotice("unavailable");
     }
@@ -92,16 +86,7 @@ export default function CustomerCalendarSection() {
     try {
       const result = await customerCalendarRequest<{
         code?: string;
-        https?: string;
-        webcal?: string;
-      }>(name, ["apple", "resume", "sync"].includes(name) ? {} : { confirm: true });
-      if (result.https && result.webcal) {
-        setUrls({ https: result.https, webcal: result.webcal });
-        setCopied(false);
-        if (name === "apple")
-          window.open(result.webcal, "_self", "noopener,noreferrer");
-      }
-      if (name === "revoke") setUrls(null);
+      }>(name, ["resume", "sync"].includes(name) ? {} : { confirm: true });
       if (["sync", "verify"].includes(name)) setNotice(result.code ?? "syncQueued");
       setConfirm(null);
       await load();
@@ -112,18 +97,7 @@ export default function CustomerCalendarSection() {
       setBusy(false);
     }
   }
-  async function copy() {
-    if (!urls) return;
-    try {
-      await navigator.clipboard.writeText(urls.https);
-      setCopied(true);
-    } catch {
-      urlField.current?.focus();
-      urlField.current?.select();
-      setNotice("copy");
-    }
-  }
-  useActionToast(notice ? (notice === "copy" ? t("copyUnavailable") : ["upToDate", "syncQueued", "syncChecking", "syncAttention"].includes(notice) ? t(notice) : message(notice)) : "", notice === "copy" ? "warning" : ["connected", "saved", "disconnected", "upToDate"].includes(notice) ? "success" : ["syncQueued", "syncChecking", "syncAttention"].includes(notice) ? "info" : "error");
+  useActionToast(notice ? (["upToDate", "syncQueued", "syncChecking", "syncAttention"].includes(notice) ? t(notice) : message(notice)) : "", ["connected", "saved", "disconnected", "upToDate"].includes(notice) ? "success" : ["syncQueued", "syncChecking", "syncAttention"].includes(notice) ? "info" : "error");
   if (!data)
     return (
       <section
@@ -249,112 +223,13 @@ export default function CustomerCalendarSection() {
             )}
           </div>
         </div>
-        <div className="min-w-0 space-y-3 border border-border p-4">
-          <h3 className="flex items-center gap-2 text-sm text-foreground">
-            <Link2 size={16} aria-hidden="true" className="text-accent" />
-            {t("apple")}
-          </h3>
-          <p role="status" className="text-xs text-foreground-muted">
-            {data.apple.active && data.appleEnabled && data.apple.confirmed
-              ? ux("appleConfirmedShort")
-              : t(
-                  data.apple.active
-                    ? data.appleEnabled
-                      ? "subscriptionReady"
-                      : "paused"
-                    : "notConnected",
-                )}
-          </p>
-          <p className="text-xs leading-5 text-foreground-secondary">
-            {t("appleConsent")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={button}
-              disabled={busy || !data.appleEnabled}
-              onClick={() => action("apple")}
-            >
-              {t(data.apple.active ? "openSubscription" : "connectApple")}
-            </button>
-            {data.apple.active && (
-              <>
-                <button
-                  type="button"
-                  className={button}
-                  disabled={busy || !data.appleEnabled}
-                  onClick={() => setConfirm("rotate")}
-                >
-                  {t("rotate")}
-                </button>
-                <button
-                  type="button"
-                  className={button}
-                  disabled={busy}
-                  onClick={() => setConfirm("revoke")}
-                >
-                  {t("revoke")}
-                </button>
-              </>
-            )}
-          </div>
-          {data.apple.active && data.appleEnabled && !data.apple.confirmed && (
-            <button
-              type="button"
-              disabled={busy}
-              className={button}
-              onClick={() => action("confirm-apple")}
-            >
-              {ux("confirmApple")}
-            </button>
-          )}
-          {urls && (
-            <div className="min-w-0 space-y-3 border-t border-border pt-3">
-              <a
-                href={urls.webcal}
-                rel="noreferrer"
-                className="inline-flex min-h-11 items-center text-xs text-accent underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                {t("openSubscription")}
-              </a>
-              <label className="block text-xs text-foreground-muted">
-                {t("privateUrl")}
-                <input
-                  ref={urlField}
-                  readOnly
-                  value={urls.https}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="mt-2 min-h-11 w-full min-w-0 border border-border bg-background px-3 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                />
-              </label>
-              <button type="button" className={button} onClick={copy}>
-                {copied ? (
-                  <Check size={14} aria-hidden="true" />
-                ) : (
-                  <Copy size={14} aria-hidden="true" />
-                )}
-                {t(copied ? "copied" : "copy")}
-              </button>
-              <p className="text-xs leading-5 text-foreground-muted">
-                {t("privateWarning")}
-              </p>
-            </div>
-          )}
-          <details className="border-t border-border pt-3">
-            <summary className="cursor-pointer py-2 text-xs text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-              {t("appleSetup")}
-            </summary>
-            <ol className="mt-2 list-decimal space-y-2 pl-4 text-xs leading-5 text-foreground-secondary">
-              {["appleStep1", "appleStep2", "appleStep3"].map((key) => (
-                <li key={key}>{t(key)}</li>
-              ))}
-            </ol>
-            <p className="mt-3 text-xs leading-5 text-foreground-muted">
-              {t("appleTiming")}
-            </p>
-          </details>
-        </div>
+        <AppleCalendarCard apple={data.apple} enabled={data.appleEnabled} busy={busy} setBusy={setBusy}
+          request={(name) => customerCalendarRequest(name, name === "apple" ? {} : {confirm:true})}
+          refresh={async () => {
+            await load();
+            window.dispatchEvent(new Event("customer-calendar-updated"));
+          }}
+        />
       </div>
       <p className="flex items-start gap-2 text-xs leading-5 text-foreground-muted">
         <Info
@@ -389,11 +264,7 @@ export default function CustomerCalendarSection() {
           {t(
             confirm === "verify" ? "verifyHelp" : confirm === "replace"
               ? "replaceHelp"
-              : confirm === "rotate"
-                ? "rotateHelp"
-                : confirm === "revoke"
-                  ? "revokeHelp"
-                  : "disconnectInfo",
+              : "disconnectInfo",
           )}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">

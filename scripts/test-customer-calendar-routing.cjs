@@ -47,6 +47,7 @@ const assert = require("node:assert/strict"),
             NODE_ENV: "production",
             NEXT_TELEMETRY_DISABLED: "1",
             NEXT_PUBLIC_SUPABASE_URL: supabase,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "synthetic-publishable",
             NEXT_PUBLIC_SUPABASE_ANON_KEY: "synthetic-anon",
             SUPABASE_SERVICE_ROLE_KEY: "synthetic-service",
             NEXT_PUBLIC_SITE_URL: "https://1200hairstudio.ch",
@@ -99,6 +100,14 @@ const assert = require("node:assert/strict"),
       assert.match(feed.headers.get("cache-control"), /private, no-store/);
       assert(!feed.headers.has("set-cookie"));
       assert.equal(await feed.text(), "");
+      const studio = await fetch(origin + "/api/calendar/admin-feed/invalid", {redirect:"manual"});
+      assert.equal(studio.status,404);
+      assert.match(studio.headers.get("cache-control"),/private, no-store/);
+      assert(!studio.headers.has("set-cookie"));
+      for(const action of ["status","apple","confirm-apple","revoke","rotate"]){
+        const res=await fetch(origin+"/api/admin/integrations/apple-calendar/"+action,{method:action==="status"?"GET":"POST",redirect:"manual"});
+        assert.equal(res.status,401);
+      }
       const manual = await fetch(origin + "/api/calendar/appointment", {
         method: "POST",
         headers: {

@@ -35,7 +35,7 @@ const root = process.cwd(),
               contents:
                 args.path === "next/navigation"
                   ? "export function useSearchParams(){return new URLSearchParams(location.search)}"
-                  : "import React from 'react';export const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;",
+                  : "import React from 'react';export const useRouter=()=>({}),usePathname=()=>location.pathname;export const Link=({href,children,...props})=><a href={href} {...props}>{children}</a>;",
               loader: "tsx",
               resolveDir: root,
             }));
