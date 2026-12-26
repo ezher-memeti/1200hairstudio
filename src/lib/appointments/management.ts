@@ -92,11 +92,22 @@ export async function resolveManagedAppointment(token: string) {
   }
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("appointments")
-    .select("*")
-    .eq("manage_token_hash", hashManagementToken(token))
-    .maybeSingle();
+  let query = supabase.from("appointments").select("*");
+  const hash = hashManagementToken(token);
+  if (/^s1_[A-Za-z0-9_-]{43}$/.test(token)) {
+    const { data: binding, error } = await supabase
+      .from("sms_queue")
+      .select("appointment_id,management_primary_hash")
+      .eq("management_alias_hash", hash)
+      .not("dispatch_at", "is", null)
+      .eq("is_test", false)
+      .maybeSingle();
+    if (error || !binding?.management_primary_hash) return null;
+    query = query.eq("id", binding.appointment_id).eq("manage_token_hash", binding.management_primary_hash);
+  } else {
+    query = query.eq("manage_token_hash", hash);
+  }
+  const { data, error } = await query.maybeSingle();
 
   if (error || !data) {
     return null;
@@ -108,15 +119,60 @@ export async function resolveManagedAppointment(token: string) {
   };
 }
 
-/** Service-only retrieval: identical credential and URL used in the original email. */
-export async function getStoredBookingManagementUrl(appointmentId: string, locale: Locale) {
-  const {data,error}=await createAdminClient().from("appointments")
-    .select("manage_token_hash,encrypted_manage_token,status,end_at").eq("id",appointmentId).maybeSingle();
-  if(error)throw error;
-  if(!data || !isActiveManagedAppointment(data) || !data.manage_token_hash || !data.encrypted_manage_token) return null;
-  try {
-    const token=recoverManagementToken(data.encrypted_manage_token,data.manage_token_hash);
-    if(!isValidManagementToken(token)||hashManagementToken(token)!==data.manage_token_hash)return null;
-    return getBookingManagementUrl(token,locale);
-  } catch { return null; }
+/** Resolve the original credential when available. Only a claimed worker
+ * may bind a fresh management credential to the existing primary hash. */
+export async function getStoredBookingManagementUrl(
+  appointmentId: string,
+  locale: Locale,
+  claim?: { id: string; claim_token: string },
+) {
+  const db = createAdminClient();
+  const { data, error } = await db.from("appointments")
+    .select("manage_token_hash,encrypted_manage_token,status,end_at")
+    .eq("id", appointmentId)
+    .maybeSingle();
+
+  function unavailable(reason: string, retry = false): null {
+    if (claim) {
+      console.warn("SMS MANAGEMENT LINK", { appointmentId, jobId: claim.id, reason });
+      if (retry) throw new Error(reason);
+    }
+    return null;
+  }
+
+  if (error) return unavailable("management_lookup_failed", true);
+  if (!data) return unavailable("management_appointment_missing");
+  if (!isActiveManagedAppointment(data)) return unavailable("management_appointment_inactive");
+  if (!data.manage_token_hash) return unavailable("management_hash_missing");
+  if (!/^[0-9a-f]{64}$/.test(data.manage_token_hash)) return unavailable("management_hash_invalid");
+
+  if (data.encrypted_manage_token) {
+    try {
+      const token = recoverManagementToken(data.encrypted_manage_token, data.manage_token_hash);
+      if (!isValidManagementToken(token) || hashManagementToken(token) !== data.manage_token_hash) {
+        throw new Error("management_hash_mismatch");
+      }
+      return getBookingManagementUrl(token, locale);
+    } catch (error) {
+      const knownReasons = ["management_key_unavailable", "management_cipher_invalid", "management_hash_mismatch"];
+      const reason = error instanceof Error && knownReasons.includes(error.message)
+        ? error.message : "management_decryption_failed";
+      unavailable(reason);
+    }
+  } else {
+    unavailable("management_cipher_missing");
+  }
+
+  if (!claim) return null;
+  const token = "s1_" + generateManagementToken();
+  const binding = await db.rpc("sms_bind_management_link", {
+    p_id: claim.id,
+    p_claim: claim.claim_token,
+    p_primary: data.manage_token_hash,
+    p_alias: hashManagementToken(token),
+  });
+  if (binding.error || !binding.data) {
+    return unavailable(binding.error ? "management_binding_failed" : "management_claim_changed", true);
+  }
+  return getBookingManagementUrl(token, locale);
 }

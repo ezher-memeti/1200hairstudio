@@ -7,7 +7,6 @@ import {
 } from "@/lib/appointments/managed-mutations";
 import {
   clearGuestBookingCookie,
-  hashManagementToken,
   resolveManagedAppointment,
 } from "@/lib/appointments/management";
 
@@ -21,10 +20,10 @@ export async function getManagedBookingSlots(token: string, dateKey: string) {
 
 export async function cancelManagedBooking(token: string) {
   const managed = await resolveManagedAppointment(token);
-  if (!managed) return { error: INVALID_LINK_MESSAGE, emailWarning: null };
+  if (!managed?.appointment.manage_token_hash) return { error: INVALID_LINK_MESSAGE, emailWarning: null };
 
   const result = await cancelResolvedAppointment(managed.appointment, {
-    manageTokenHash: hashManagementToken(token),
+    manageTokenHash: managed.appointment.manage_token_hash,
   });
   if (!result.error) await clearGuestBookingCookie(token);
   return result;
@@ -32,9 +31,9 @@ export async function cancelManagedBooking(token: string) {
 
 export async function rescheduleManagedBooking(token: string, dateKey: string, startTime: string) {
   const managed = await resolveManagedAppointment(token);
-  if (!managed) return { error: INVALID_LINK_MESSAGE, emailWarning: null };
+  if (!managed?.appointment.manage_token_hash) return { error: INVALID_LINK_MESSAGE, emailWarning: null };
 
   return rescheduleResolvedAppointment(managed.appointment, dateKey, startTime, {
-    manageTokenHash: hashManagementToken(token),
+    manageTokenHash: managed.appointment.manage_token_hash,
   });
 }

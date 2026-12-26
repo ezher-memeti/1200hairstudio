@@ -18,9 +18,9 @@ export function retainManagementToken(token: string, tokenHash: string): string 
   } catch(error) { console.warn("BOOKING MANAGEMENT TOKEN RETENTION UNAVAILABLE",safeLogDetails(error)); return null; }
 }
 export function recoverManagementToken(value: string, tokenHash: string) {
-  if(value.length>256)throw new Error("management_link_unavailable");
+  if(value.length>256)throw new Error("management_cipher_invalid");
   const [version,iv,tag,body,...rest] = value.split(".");
-  if (version!=="v1"||!iv||!tag||!body||rest.length||Buffer.from(iv,"base64url").length!==12||Buffer.from(tag,"base64url").length!==16) throw new Error("management_link_unavailable");
+  if (version!=="v1"||!iv||!tag||!body||rest.length||Buffer.from(iv,"base64url").length!==12||Buffer.from(tag,"base64url").length!==16) throw new Error("management_cipher_invalid");
   const cipher=createDecipheriv("aes-256-gcm",encryptionKey(),Buffer.from(iv,"base64url"));
   cipher.setAAD(Buffer.from(`booking-management:v1:${tokenHash}`));cipher.setAuthTag(Buffer.from(tag,"base64url"));
   return Buffer.concat([cipher.update(Buffer.from(body,"base64url")),cipher.final()]).toString("utf8");

@@ -63,7 +63,21 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
     else if(c.mode==="live"&&c.testOnly&&!c.recipients.includes(phone))result={status:"SKIPPED",error:"test_recipient_not_allowed"};
     else{
      const locale=resolveLocale(current.locale);
-     const links=job.is_test?syntheticSmsLinks(locale,c.localLive):{...smsPublicLinks(locale),managementUrl:job.kind==='cancelled'?undefined:job.appointment_id?await getStoredBookingManagementUrl(job.appointment_id,locale)??undefined:undefined};
+     const links = job.is_test ? syntheticSmsLinks(locale,c.localLive) : {
+       ...smsPublicLinks(locale), managementUrl: undefined as string | undefined,
+     };
+     if(!job.is_test && job.kind!=="cancelled" && job.appointment_id){
+       try {
+         links.managementUrl=await getStoredBookingManagementUrl(job.appointment_id,locale,job) ?? undefined;
+       } catch(error) {
+         const reason=error instanceof Error && /^management_(lookup_failed|key_unavailable|cipher_invalid|decryption_failed|binding_failed|claim_changed)$/.test(error.message)
+           ? error.message : "management_lookup_failed";
+         console.warn("SMS MANAGEMENT PREPARATION RETRY",{jobId:job.id,reason});
+         const finish=await db.rpc("sms_finish",{p_id:job.id,p_claim:job.claim_token,p_result:{status:"PENDING",error:reason}});
+         if(finish.error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(finish.error));
+         processed++;continue;
+       }
+     }
      if(job.kind!=='cancelled'&&!links.managementUrl){
       const {error}=await db.rpc("sms_finish",{p_id:job.id,p_claim:job.claim_token,p_result:{status:"SKIPPED",error:"management_link_unavailable"}});
       if(error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(error));

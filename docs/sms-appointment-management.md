@@ -1,5 +1,21 @@
 # Transactional SMS templates and existing appointment management
 
+## Management link repair and manual recovery
+
+Apply `supabase/migrations/202612260003_sms_management_recovery.sql` after the preferences migration and before releasing the application. The migration adds two hash columns to the existing SMS queue, limits link creation and recovery to service callers, and suppresses pending per-occurrence confirmations. It does not enqueue historical deliveries.
+
+The worker reuses the original booking URL when it can recover the encrypted credential. For active bookings with a valid primary hash, it can instead issue a random management link bound to the appointment, original hash and claimed delivery. The independently generated unsubscribe credential grants access only to SMS preferences. Replacing the appointment hash revokes its SMS management links. The alias also expires when the delivery record is removed by ordinary queue retention. Keep the existing server-side booking encryption key stable to preserve original URL reuse.
+
+A temporary database lookup or binding failure uses the queue’s existing exponential backoff and attempt limit. Look for `SMS MANAGEMENT LINK` and `SMS MANAGEMENT PREPARATION RETRY` with appointment or job ID and reason. A missing primary hash requires investigation before recovery.
+
+After release, review the full queue ID, appointment, consent and age. To authorize an ordinary send for **one** eligible skipped confirmation, run the following as a privileged database operator, replacing the placeholder with the verified queue UUID.
+
+```sql
+select public.sms_recover_confirmation('<verified-queue-uuid>'::uuid);
+```
+
+A true result makes the original job eligible for the existing worker. A false result leaves it untouched. Recovery requires an undispatched, unaccepted confirmation for the current revision of a future, confirmed, non-recurring appointment, with both booking and queue record less than 24 hours old. The normal consent, quota and dispatch checks apply again. Never reset queue state or replay a provider request manually.
+
 ## Appointment SMS preferences and rollout
 
 Apply `supabase/migrations/202612260002_sms_preferences.sql` to the database before releasing the application. This incremental migration extends the existing preferences table to support customer and normalized phone records, preserves withdrawals, imports documented booking consent and suppresses pending deliveries for withdrawn recipients. It also adds a hashed preference credential to each appointment SMS delivery. Historical admin consent explicitly limited to one booking stays with that booking. Existing Twilio settings, credentials and the scheduler are sufficient.
