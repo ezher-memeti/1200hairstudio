@@ -39,7 +39,7 @@
     "test:customer-calendar-routing": "node scripts/test-customer-calendar-routing.cjs",
     "test:customer-calendar-ux-ui": "node scripts/test-customer-calendar-ux-browser.cjs",
     "test:forgot-password-ui": "node scripts/test-forgot-password-feedback-browser.cjs",
-    "test:sms": "node scripts/test-sms.cjs && node scripts/test-sms-worker.cjs && node scripts/test-sms-api.cjs && node scripts/test-sms-local-live.cjs",
+    "test:sms": "node scripts/test-sms.cjs && node scripts/test-sms-worker.cjs && node scripts/test-sms-api.cjs && node scripts/test-sms-local-live.cjs && node scripts/test-sms-monitor.cjs",
     "test:sms-db": "node scripts/test-sms-db.cjs && node scripts/test-sms-production.cjs && node scripts/test-sms-retirement-db.cjs",
     "test:sms-ui": "node scripts/test-sms-browser.cjs",
     "test:twilio-finance": "node scripts/test-twilio-finance.cjs && node scripts/test-twilio-finance-reports.cjs && node scripts/test-twilio-finance-december.cjs",

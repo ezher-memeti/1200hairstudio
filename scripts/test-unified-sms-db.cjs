@@ -27,7 +27,7 @@ alter table appointments add column service_id uuid,add column customer_name tex
  await q("select series_apply($1,'paused','customer','{}','[]')",[legacySeries]);
  assert.equal((await q("select status from appointments where id=$1",[oldOccurrence]))[0].status,'cancelled');
  let bindingUnavailable=false;
- const params={sms_bind_management_link:["p_id","p_claim","p_primary","p_alias"],sms_claim:['p_environment','p_mode','p_id'],sms_current:['p_id','p_claim'],sms_dispatch_with_preference:['p_id','p_claim','p_phone','p_segments','p_hash'],sms_authorize_dispatch:['p_id','p_claim','p_phone','p_segments'],sms_finish:['p_id','p_claim','p_result'],sms_cleanup:[]};
+ const params={sms_bind_management_link:["p_id","p_claim","p_primary","p_alias"],sms_claim:['p_environment','p_mode','p_id'],sms_current:['p_id','p_claim'],sms_dispatch_with_preference:['p_id','p_claim','p_phone','p_segments','p_hash','p_message','p_locale'],sms_authorize_dispatch:['p_id','p_claim','p_phone','p_segments'],sms_finish:['p_id','p_claim','p_result'],sms_cleanup:[]};
  const adapter={rpc:async(n,a={})=>{if(n==='sms_bind_management_link'&&bindingUnavailable)return {data:null,error:{code:'temporary'}};if(n==='sms_claim_pricing')return{data:[],error:null};const keys=params[n];assert(keys,n);const rows=await q(`select * from ${n}(${keys.map((_,i)=>'$'+(i+1)).join(',')})`,keys.map(k=>typeof a[k]==='object'&&a[k]!==null?JSON.stringify(a[k]):a[k]));return{data:n==='sms_claim'?rows:rows[0]?.[n]??null,error:null}},from:table=>{const filters=[],values=[];const chain={select:()=>chain,eq:(key,value)=>{assert(['id','is_test','management_alias_hash','manage_token_hash','preference_hash'].includes(key));values.push(value);filters.push(key+'=$'+values.length);return chain},gte:(key,value)=>{assert.equal(key,'dispatch_at');values.push(value);filters.push(key+'>=$'+values.length);return chain},not:key=>{assert.equal(key,'dispatch_at');filters.push('dispatch_at is not null');return chain},maybeSingle:async()=>({data:(await q('select * from '+table+' where '+filters.join(' and '),values))[0]??null,error:null})};assert(['appointments','sms_queue'].includes(table));return chain;}};
  let fail=false;const sent=[];class ProviderError extends Error{constructor(){super('provider_error');this.code='twilio_21612';this.outcome='failed'}}
  const mocks={'@/lib/supabase/admin':{createAdminClient:()=>adapter},'@/lib/auth/customer':{getCurrentUserRole:async()=>({user:null,role:null})},'./config':{smsConfiguration:()=>({ready:true,mode:'live',environment:'production',localLive:false,countries:['CH'],testOnly:false})},'./provider':{SmsProviderError:ProviderError,sendSms:async(phone,body)=>{if(fail)throw new ProviderError();sent.push(body);return{status:'QUEUED',sid:'SM'+String(sent.length).padStart(32,'0')}},fetchSmsStatus:async()=>{throw Error('unexpected reconcile')}}};
@@ -36,6 +36,10 @@ alter table appointments add column service_id uuid,add column customer_name tex
 
  await db.exec(fs.readFileSync('supabase/migrations/202612270001_unified_sms.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/202612270002_post_visit_sms.sql','utf8'));
+ await db.exec("alter table customers add column profile_id uuid;alter table appointments add column guest_name text;");
+ await db.exec(fs.readFileSync('supabase/migrations/202612130003_sms_pricing_backoff.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/202612270003_sms_monitoring.sql','utf8'));
+
  const credential=management.createBookingCredentials();
  const appointment=(await q("insert into appointments(guest_phone,start_at,end_at,sms_opt_in,manage_token_hash) values('+41791234567',now()+interval '3 days',now()+interval '3 days 1 hour',true,$1) returning id",[credential.managementTokenHash]))[0].id;
  const job=(await q("select id from sms_queue where appointment_id=$1 and kind='confirmation'",[appointment]))[0].id;
@@ -67,5 +71,38 @@ alter table appointments add column service_id uuid,add column customer_name tex
  await q("update sms_queue set status='PENDING',available_at=now() where id=$1",[thank[0].id]);
 await worker.processSms(thank[0].id);assert.equal(sent.length,beforeThank+1);assert.match(sent.at(-1),/Thanks for visiting/);
  assert.equal((await q("select status from appointments where id=$1",[appointment]))[0].status,'completed');
+ const monitor=async(filters={},page=1,size=20)=>(await q("select sms_monitor('production',$1,$2,$3) data",[JSON.stringify(filters),page,size]))[0].data;
+ const providerSid=(await q('select provider_sid from sms_queue where id=$1',[thank[0].id]))[0].provider_sid;
+ assert.equal((await q("select sms_apply_status($1,$2,'DELIVERED',null,1,0.05,'USD') ok",[thank[0].id,providerSid]))[0].ok,true);
+ await q("select sms_apply_status($1,$2,'SENT',null,null,null,null)",[thank[0].id,providerSid]);
+ assert.equal((await q('select status from sms_queue where id=$1',[thank[0].id]))[0].status,'DELIVERED');
+ assert.equal((await q("select sms_apply_status($1,$2,'FAILED',null,null,null,null) ok",[thank[0].id,'SM'+'f'.repeat(32)]))[0].ok,false);
+ await q("update appointments set customer_name='Monitoring Fixture' where id=$1",[appointment]);
+ await q("insert into sms_queue(appointment_id,kind,locale,environment,delivery_mode,appointment_start,scheduled_at,idempotency_key,status) select $1,'confirmation','en','production','live',now(),now(),'monitor-page-'||i,'SKIPPED' from generate_series(1,12) i",[appointment]);
+ assert((await monitor({search:'Monitoring Fixture'})).count>=12);
+ const firstPage=await monitor({},1,10),nextPage=await monitor({},2,10);assert.equal(firstPage.items.length,10);assert(nextPage.items.length>0);assert(!nextPage.items.some(r=>firstPage.items.some(p=>p.id===r.id)));
+ assert((await monitor({status:'PROBLEMS'})).items.every(r=>['FAILED','UNDELIVERED'].includes(r.status)));
+ const all=await monitor();assert(all.count>=2);assert(all.summary.actualSegments>=1);assert.equal(all.summary.costs.USD,0.05);
+ const customerSearch=await monitor({search:'791234567'});assert(customerSearch.count>=1);
+ const detail=(await q("select sms_monitor_detail($1,'production') data",[thank[0].id]))[0].data;
+ assert(detail.message_redacted.includes('[link hidden]'));assert(!detail.message_redacted.includes('/s/'));assert(detail.delivery_timeline.length>0);
+ assert.equal((await q("select sms_monitor_retry($1,$2,'production') v",[thank[0].id,staff]))[0].v,false,'accepted delivery cannot be retried');
+ await assert.rejects(q("select sms_monitor_retry($1,$2,'production')",[thank[0].id,appointment]));
+ await q("update sms_queue set actual_segments=null,pricing_next_attempt_at=now() where id=$1",[thank[0].id]);
+ const missingActuals=await q("select * from sms_claim_pricing('production')");assert(missingActuals.some(row=>row.id===thank[0].id),'known cost with missing actual segments is reconciled');
+ await q("select sms_apply_status($1,$2,'DELIVERED',null,1,0.05,'USD')",[thank[0].id,providerSid]);
+ const total=(await monitor()).count;assert.equal((await monitor({},1,10)).items.length,Math.min(total,10));
+ assert.equal((await monitor({language:'en'})).items.every(r=>r.locale==='en'),true);
+ const retryAppointment=(await q("insert into appointments(guest_phone,start_at,end_at,sms_opt_in,status) values('+41791234567',now()-interval '2 hours',now()-interval '1 hour',true,'completed') returning id"))[0].id;
+ const safeJob=(await q("insert into sms_queue(appointment_id,customer_id,kind,locale,environment,delivery_mode,revision,appointment_start,scheduled_at,idempotency_key,status,provider_error,attempts,max_attempts) select id,customer_id,'thank_you','en','production','live',sms_revision,start_at,now(),'monitor-retry-fixture','FAILED','management_lookup_failed',4,4 from appointments where id=$1 returning id",[retryAppointment]))[0].id;
+ assert.equal((await q("select sms_monitor_retry($1,$2,'production') v",[safeJob,staff]))[0].v,true);
+ assert.equal((await q("select sms_monitor_retry($1,$2,'production') v",[safeJob,staff]))[0].v,false,'retry replay rejected');
+ const retryRow=(await q('select * from sms_queue where id=$1',[safeJob]))[0];assert.equal(retryRow.attempts,4);assert.equal(retryRow.max_attempts,5);assert(retryRow.delivery_timeline.some(e=>e.action==='manual_retry'));
+ await q("update sms_queue set status='FAILED',attempts=5,provider_error='management_lookup_failed' where id=$1",[safeJob]);
+ await q("select sms_apply_preference(null,'+41791234567',false)");
+ assert.equal((await q("select sms_monitor_retry($1,$2,'production') v",[safeJob,staff]))[0].v,false,'opt-out blocks manual recovery');
+ assert.equal((await q('select max_attempts from sms_queue where id=$1',[safeJob]))[0].max_attempts,5);
+ for(const role of ['anon','authenticated']) {await db.exec('set role '+role);await assert.rejects(q("select sms_monitor('production','{}')"));await db.exec('reset role');}
+ console.log('PASS server monitoring filters, aggregates, masked snapshots, actual/estimated values, timeline, permissions and bounded retry replay protection.');
  await db.close();console.log('PASS unified token scope, cancellation, opt-out suppression, explicit opt-in, revocation, independent preferences and expiry. Mock provider only.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

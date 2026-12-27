@@ -18,7 +18,7 @@ export async function POST(request:Request){
  if(!/^SM[a-f0-9]{32}$/i.test(params.MessageSid??""))return new Response(null,{status:400});
  const status=(params.MessageStatus??"").toUpperCase();if(!["ACCEPTED","QUEUED","SENDING","SENT","DELIVERED","UNDELIVERED","FAILED"].includes(status))return new Response(null,{status:204});
  try{
-  const {error}=await createAdminClient().rpc("sms_apply_status",{p_id:id,p_sid:params.MessageSid,p_status:status,p_error:/^\d{1,8}$/.test(params.ErrorCode??"")?`twilio_${params.ErrorCode}`:null,p_segments:/^\d{1,3}$/.test(params.NumSegments??"")?Number(params.NumSegments):null,p_price:null,p_currency:null});
+  const {error}=await createAdminClient().rpc("sms_apply_status",{p_id:id,p_sid:params.MessageSid,p_status:status,p_error:/^\d{1,8}$/.test(params.ErrorCode??"")?`twilio_${params.ErrorCode}`:null,p_segments:/^\d{1,3}$/.test(params.NumSegments??"")&&Number(params.NumSegments)>0?Number(params.NumSegments):null,p_price:null,p_currency:null});
   if(error)throw error;return new Response(null,{status:204});
  }catch(error){console.warn("SMS CALLBACK FAILED",safeLogDetails(error));return new Response(null,{status:503});}
 }

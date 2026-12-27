@@ -76,7 +76,7 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
      const estimate=smsSegments(body);
      const {data:permission,error:permissionError}=await db.rpc(job.is_test ? "sms_authorize_dispatch" : "sms_dispatch_with_preference",{
       ...permissionArgs,p_segments:estimate.segments,
-      ...job.is_test ? {} : {p_hash:createHash("sha256").update(preferenceToken).digest("hex")}
+      ...job.is_test ? {} : {p_hash:createHash("sha256").update(preferenceToken).digest("hex"),p_message:body.replace(/https?:\/\/\S+/g,"[link hidden]"),p_locale:locale}
      });if(permissionError)throw permissionError;
      if(permission!=="authorized")result={status:"SKIPPED",error:permission??"ineligible"};
      else result=await sendSms(phone,body,job.id,job.attempts,c.localLive?{adminId:adminTest!.userId,origin:adminTest!.origin,isTest:true}:undefined);
