@@ -37,12 +37,35 @@ export async function getAdminFinancialReports() {
   return ((data ?? []) as FinancialReportRecord[]).map(normalizeFinancialReportRecord);
 }
 
+type FinanceRead<T> = PromiseLike<{data:T[] | null; error:{message:string} | null}>;
+
+async function financePages<T>(read:(offset:number, end:number)=>FinanceRead<T>) {
+  const rows:T[]=[];
+  const size=500;
+  for (let offset=0; ; offset+=size) {
+    const page=await read(offset,offset+size-1);
+    if (page.error) return page;
+    rows.push(...(page.data ?? []));
+    if ((page.data?.length ?? 0)<size) return {data:rows,error:null};
+  }
+}
+
+async function financeDetails<T>(ids:string[], read:(batch:string[])=>FinanceRead<T>) {
+  const rows:T[]=[];
+  for (let i=0;i<ids.length;i+=75) {
+    const {data,error}=await read(ids.slice(i,i+75));
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+  }
+  return {data:rows};
+}
+
 export async function getAdminFinanceData() {
   const { supabase } = await requireAdminUser();
   const [{ data: summaries, error: summaryError }, { data: payments, error: paymentError }, { data: promotions, error: promotionError }, { data: receipts, error: receiptError }, { data: reports, error: reportError }] =
     await Promise.all([
-      supabase.from("appointment_finance_summary").select("*").order("start_at", { ascending: false }),
-      supabase.from("payments").select("*").order("paid_at", { ascending: false }),
+      financePages((start,end)=>supabase.from("appointment_finance_summary").select("*").order("start_at", { ascending: false }).order("appointment_id").range(start,end)),
+      financePages((start,end)=>supabase.from("payments").select("*").order("paid_at", { ascending: false }).order("id").range(start,end)),
       supabase.from("promotions").select("id,name,discount_type,discount_value,service_id,starts_at,expires_at,is_active").order("name"),
       supabase.from("receipts").select("*").order("issued_at", { ascending: false }),
       supabase.from("financial_reports").select("*").order("generated_at", { ascending: false }),
@@ -59,11 +82,9 @@ export async function getAdminFinanceData() {
   const serviceIds = [...new Set(financeRows.map((row) => row.service_id).filter(Boolean))];
   const appointmentIds = financeRows.map((row) => row.appointment_id);
   const [{ data: customers }, { data: services }, { data: appointmentRows }] = await Promise.all([
-    customerIds.length ? supabase.from("customers").select("*").in("id", customerIds) : Promise.resolve({ data: [] }),
-    serviceIds.length ? supabase.from("services").select("*").in("id", serviceIds) : Promise.resolve({ data: [] }),
-    appointmentIds.length
-      ? supabase.from("appointments").select("id, customer_name, guest_name, promotion_id, discount_source, discount_label, discount_type, discount_value").in("id", appointmentIds)
-      : Promise.resolve({ data: [] }),
+    financeDetails(customerIds,ids=>supabase.from("customers").select("*").in("id",ids)),
+    financeDetails(serviceIds,ids=>supabase.from("services").select("*").in("id",ids)),
+    financeDetails(appointmentIds,ids=>supabase.from("appointments").select("id, customer_name, guest_name, promotion_id, discount_source, discount_label, discount_type, discount_value").in("id",ids)),
   ]);
 
   const customersById = new Map(((customers ?? []) as CustomerRecord[]).map((row) => [row.id, row]));

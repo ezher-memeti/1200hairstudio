@@ -1,3 +1,4 @@
+import { outstandingBalance } from "@/lib/finance/outstanding";
 import { appendSmsExpensePages } from "@/lib/twilio-finance/pdf";
 import { expenseSummary } from "@/lib/twilio-finance/reporting";
 import financeEn from "../../../messages/en.json";
@@ -108,7 +109,7 @@ export async function calculateFinancialReport(
 ): Promise<FinancialReportSnapshot> {
   const bounds = reportUtcBounds(input.startDate, input.endDate);
   const [{ data: appointments, error: appointmentError }, { data: payments, error: paymentError }, { data: sales, error: salesError }] = await Promise.all([
-    supabase.from("appointment_finance_summary").select("appointment_id,start_at,appointment_status,original_price,discount_amount,amount_due,net_paid").gte("start_at", bounds.start).lt("start_at", bounds.endExclusive).neq("appointment_status", "cancelled"),
+    supabase.from("appointment_finance_summary").select("appointment_id,start_at,appointment_status,original_price,discount_amount,amount_due,net_paid").gte("start_at", bounds.start).lt("start_at", bounds.endExclusive).eq("appointment_status", "completed"),
     supabase.from("payments").select("appointment_id,transaction_type,amount,tip_amount,payment_method,status,paid_at").eq("status", "completed").gte("paid_at", bounds.start).lt("paid_at", bounds.endExclusive),
     supabase.from("sales").select("appointment_id,tax_amount"),
   ]);
@@ -125,13 +126,14 @@ export async function calculateFinancialReport(
     const gross = money(appointment.original_price);
     const discount = money(appointment.discount_amount);
     const sale = money(appointment.amount_due);
-    const isPaid = money(appointment.net_paid) >= sale;
+    const unpaid = outstandingBalance({ appointmentStatus: appointment.appointment_status, amountDue: sale, netPaid: money(appointment.net_paid) });
+    const paid = Math.max(0, Math.min(sale, money(appointment.net_paid)));
     totals.grossRevenue += gross; row.grossRevenue += gross;
     totals.discounts += discount; row.discounts += discount;
     const tax = taxesByAppointment.get(appointment.appointment_id) ?? 0;
     totals.taxes += tax; row.taxes += tax;
-    if (isPaid) { totals.paidSales += sale; row.paidSales += sale; }
-    else { totals.unpaidSales += sale; row.unpaidSales += sale; }
+    totals.paidSales += paid; row.paidSales += paid;
+    totals.unpaidSales += unpaid; row.unpaidSales += unpaid;
   }
   const paymentAppointmentIds = [...new Set((payments ?? []).map((payment) => payment.appointment_id).filter(Boolean))];
   const { data: paymentAppointments, error: paymentAppointmentsError } = paymentAppointmentIds.length ? await supabase.from("appointments").select("id,start_at").in("id", paymentAppointmentIds) : { data: [], error: null };

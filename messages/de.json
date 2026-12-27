@@ -1939,6 +1939,16 @@
     "marketing_delivery_subject": "Verwende einen einzeiligen Betreff ohne E-Mail-Header oder Zeilenumbrüche."
   },
   "audit": {
+    "completeVisit": "Termin abschliessen",
+    "sendThankYou": "Dankes-SMS senden",
+    "reviewConsent": "Nur senden, wenn die Kundschaft Bewertungsanfragen zugestimmt hat.",
+    "keepEditing": "Weiter bearbeiten",
+
+    "scheduledRevenue": "Geplanter Umsatz · alle künftigen Buchungen",
+    "seriesTime": "Uhrzeit der Serie ändern",
+    "seriesTimeSave": "Uhrzeit speichern",
+    "seriesTimeSaved": "Terminserie verschoben.",
+    "seriesTimeUnavailable": "Nicht alle Termine können auf diese Uhrzeit verschoben werden.",
     "appointmentCount": "{count, plural, one {# Termin} other {# Termine}}",
     "loyaltyVisits": "{completed} von {total} Treuebesuchen abgeschlossen",
     "calendarDialog": "{label}: Kalender",
@@ -2079,6 +2089,12 @@
     "test_failed": "Der Push-Dienst hat diesen Test abgelehnt. Bitte Serverkonfiguration prüfen oder das Gerät erneut anmelden.",
     "customer_registered_title": "Neue Kundenregistrierung",
     "customer_registered_body": "Ein neuer Kunde hat sich bei 1200 HAIRSTUDIO registriert.",
+    "series_event_title": "Terminserie aktualisiert",
+    "series_event_body": "Die Terminserie wurde geändert.",
+    "appointment_rescheduled_title": "Termin verschoben",
+    "appointment_rescheduled_body": "Ein Termin wurde verschoben.",
+    "appointment_cancelled_title": "Termin storniert",
+    "appointment_cancelled_body": "Ein Termin wurde storniert.",
     "appointment_confirmed_title": "Neuer Termin",
     "appointment_confirmed_body": "Ein neuer Termin wurde bestätigt.",
     "appointment_time": "Ein neuer Termin wurde für {time} gebucht.",
@@ -2110,6 +2126,12 @@
     "missing": "Dieser Eintrag ist nicht mehr verfügbar. Die entsprechende Übersicht wurde geöffnet.",
     "customer_registered_title": "Neue Kundenregistrierung",
     "customer_registered_body": "Ein neuer Kunde hat ein Konto erstellt.",
+    "series_event_title": "Terminserie aktualisiert",
+    "series_event_body": "Die Terminserie wurde geändert.",
+    "appointment_rescheduled_title": "Termin verschoben",
+    "appointment_rescheduled_body": "Ein Termin wurde verschoben.",
+    "appointment_cancelled_title": "Termin storniert",
+    "appointment_cancelled_body": "Ein Termin wurde storniert.",
     "appointment_confirmed_title": "Neuer Termin",
     "appointment_confirmed_body": "Ein neuer Termin wurde bestätigt.",
     "appointmentTime": "Ein neuer Termin wurde für {time} (Zürich) gebucht.",
@@ -2457,6 +2479,14 @@
     "verificationFailed": "Die Bestätigung konnte nicht abgeschlossen werden. Bitte fordere einen neuen Code an."
   },
   "sms": {
+    "reviewUrl": "Google-Bewertungslink",
+    "reviewButton": "Auf Google bewerten",
+
+    "disableTitle": "SMS deaktivieren?",
+    "disableHelp": "Du erhältst keine SMS-Bestätigungen, Erinnerungen oder Terminänderungen mehr.",
+    "disableAction": "SMS deaktivieren",
+    "keepEnabled": "SMS aktiviert lassen",
+
     "heading": "SMS-Benachrichtigungen",
     "bookingConsent": "Terminbestätigungen und Erinnerungen per SMS erhalten.",
     "optional": "Freiwillig. Dies gilt für diesen und künftige Termine, auch für Änderungen und Absagen. Über den Link in jeder SMS kannst du die Nachrichten jederzeit deaktivieren.",
@@ -2521,6 +2551,7 @@
       "live": "LIVE — kostenpflichtige SMS"
     },
     "settings": {
+      "thank_you": "Dankes-SMS",
       "enabled": "SMS global aktivieren",
       "confirmation": "Buchungsbestätigungen",
       "reminder": "Terminerinnerungen",
@@ -2541,6 +2572,7 @@
       "billableSegments": "Vom Anbieter gemeldete Segmente"
     },
     "kinds": {
+      "thank_you": "Dankes-SMS",
       "confirmation": "Buchungsbestätigung",
       "reminder": "Terminerinnerung",
       "rescheduled": "Verschiebungsbestätigung",

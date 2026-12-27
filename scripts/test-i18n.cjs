@@ -94,13 +94,16 @@ await test('Rescheduling/cancellation mocks retain token scope, prices and booki
     if(!allowed){assert(result.error);assert.equal(clientCalls,0);assert.equal(writes.length,0)}else{assert.equal(result.error,null);assert(result.emailWarning);assert.equal(writes.length,1);assert(filters.some(([,key,value])=>key==='manage_token_hash'&&value==='synthetic-only'));assert.equal(writes[0].final_price,undefined);assert.equal(writes[0].booking_locale,undefined);assert.equal(appointment.status,'confirmed');}
   }
 });
-await test('Recurring reservation mocks retain saved language, values and duplicate prevention',async()=>{
+await test('Recurring reservation passes saved language and booking credentials to the transactional writer',async()=>{
   for(const preference of ['de','en',null]){
     const series={id:'synthetic-series',customer_id:'synthetic-customer',service_id:'synthetic-service',starts_on:'2030-01-07',ends_on:'2030-02-07',weekday:1,start_time:'13:00',frequency:'weekly'};
-    const tables={customers:[{id:series.customer_id,full_name:'Synthetic Guest',email:'guest@example.invalid',phone:'',preferred_locale:preference}],services:[{id:series.service_id,name:'Haircut',price:40,is_active:true}],appointments:[],recurring_bookings:[series],recurring_booking_conflicts:[]};
-    const client={from(table){let op='select',value;const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>r[k]===v);return q},neq(k,v){filters.push(r=>r[k]!==v);return q},insert(v){op='insert';value=v;return q},update(v){op='update';value=v;return q},upsert(v){op='insert';value=v;return q},maybeSingle:async()=>({data:tables[table].find(r=>filters.every(f=>f(r)))??null,error:null}),then(resolve){const matching=tables[table].filter(r=>filters.every(f=>f(r)));if(op==='insert')tables[table].push({id:'synthetic-created',...value});if(op==='update')for(const row of matching)Object.assign(row,value);return Promise.resolve({data:matching,error:null,count:matching.length}).then(resolve)}};return q}};
+    const calls=[];
+    const client={from(){return {select(){return this},eq(){return this},single:async()=>({data:{preferred_locale:preference}})}},
+      rpc:async(name,args)=>{assert.equal(name,'series_apply');calls.push(args);return {data:series}}};
     const module=load('src/lib/recurring-bookings/service.ts',{'@/lib/supabase/admin':{createAdminClient:()=>client},'@/lib/appointments/management':{createBookingCredentials:()=>({bookingReference:'synthetic-ref',managementTokenHash:'synthetic-hash'})}},'\npreviewRecurringBooking = async () => ({ occurrences: [{ available: true, occurrenceDate: "2030-01-07", startAt: "2030-01-07T12:00:00Z", endAt: "2030-01-07T12:30:00Z" }] }); module.exports.generateForTest = generateOccurrences;');
-    await module.generateForTest(series,'customer');await module.generateForTest(series,'customer');assert.equal(tables.appointments.length,1);assert.equal(tables.appointments[0].booking_locale,preference??'de');assert.equal(tables.appointments[0].final_price,40);assert.equal(tables.appointments[0].status,'confirmed');
+    await module.generateForTest(series.id,{customerId:series.customer_id,serviceId:series.service_id},'customer','created');
+    assert.equal(calls[0].p_template.locale,preference??'de');assert.equal(calls[0].p_id,series.id);
+    assert.equal(calls[0].p_slots[0].hash,'synthetic-hash');
   }
 });
 await test('Locale metadata does not bypass loyalty completion eligibility',async()=>{

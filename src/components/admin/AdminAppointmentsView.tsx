@@ -1,4 +1,5 @@
 "use client";
+import { outstandingBalance } from "@/lib/finance/outstanding";
 import type { PageResult } from "@/lib/pagination";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import InternationalPhoneInput from "@/components/forms/InternationalPhoneInput";
@@ -675,7 +676,9 @@ export default function AdminAppointmentsView({
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
-  function saveAppointment(input: { status?: AppointmentStatus; notes?: string }) {
+  const [completeConfirm,setCompleteConfirm]=useState(false);
+  const [sendThankYou,setSendThankYou]=useState(false);
+  function saveAppointment(input: { status?: AppointmentStatus; notes?: string; sendThankYou?:boolean }) {
     if (!selectedDetail) {
       return;
     }
@@ -684,6 +687,7 @@ export default function AdminAppointmentsView({
       const result = await updateAdminAppointment({
         appointmentId: selectedDetail.id,
         status: input.status,
+        sendThankYou: input.sendThankYou,
         notes: input.notes,
       });
 
@@ -1334,6 +1338,7 @@ export default function AdminAppointmentsView({
         pages={recurringPages}
       />
 
+      {completeConfirm && <div role="dialog" aria-modal="true" aria-labelledby="complete-heading" className="fixed inset-0 z-[110] flex items-center justify-center bg-background/80 p-4"><div className="w-full max-w-md space-y-5 border border-border bg-surface p-6"><h2 id="complete-heading" className="font-admin-display text-2xl">{audit("completeVisit")}</h2><label className="flex gap-3 text-sm"><input type="checkbox" checked={sendThankYou} onChange={e=>setSendThankYou(e.target.checked)}/>{audit("sendThankYou")}</label><p className="text-xs text-foreground-secondary">{audit("reviewConsent")}</p><div className="flex gap-3"><button className="min-h-11 border border-accent px-4 text-accent" disabled={isPending} onClick={()=>{setCompleteConfirm(false);saveAppointment({status:"completed",notes:draftNotes,sendThankYou})}}>{audit("completeVisit")}</button><button className="min-h-11 border border-border px-4" onClick={()=>setCompleteConfirm(false)}>{audit("keepEditing")}</button></div></div></div>}
       {selectedDetail ? (
         <div
           className="fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-background/80 px-3 backdrop-blur-sm sm:px-6"
@@ -1412,7 +1417,7 @@ export default function AdminAppointmentsView({
                     <span><b className="block text-foreground-muted">{ui("mb524936d7aa1")}</b>−CHF {selectedFinanceAppointment.discountAmount.toFixed(2)}</span>
                     <span><b className="block text-foreground-muted">{ui("m672b22cc516e")}</b>CHF {selectedFinanceAppointment.amountDue.toFixed(2)}</span>
                     <span><b className="block text-foreground-muted">{ui("mdc9d4584a554")}</b>CHF {selectedFinanceAppointment.netPaid.toFixed(2)}</span>
-                    <span className="text-accent"><b className="block text-foreground-muted">{ui("mcc632b5e2fd2")}</b>CHF {Math.max(0, selectedFinanceAppointment.amountDue - selectedFinanceAppointment.netPaid).toFixed(2)}</span>
+                    <span className="text-accent"><b className="block text-foreground-muted">{ui("mcc632b5e2fd2")}</b>CHF {outstandingBalance(selectedFinanceAppointment).toFixed(2)}</span>
                   </div>
                 </div>
                 {selectedFinanceAppointment.discountSource ? <p className="mt-3 font-admin-primary text-xs text-foreground-secondary">{uiText(selectedFinanceAppointment.discountSource === "manual" ? "Manual discount" : selectedFinanceAppointment.discountSource === "loyalty" ? "Loyalty reward" : "Promotion")} — {selectedFinanceAppointment.discountLabel ?? uiText("Discount")}</p> : null}
@@ -1472,7 +1477,7 @@ export default function AdminAppointmentsView({
                   key={status}
                   type="button"
                   disabled={isPending}
-                  onClick={() => saveAppointment({ status, notes: draftNotes })}
+                  onClick={() => status === "completed" ? (setSendThankYou(false),setCompleteConfirm(true)) : saveAppointment({ status, notes: draftNotes })}
                   className="inline-flex min-h-11 items-center justify-center border border-border px-4 font-admin-primary text-xs uppercase tracking-[0.18em] text-foreground-secondary transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:text-foreground-muted"
                 >
                   {ui("m31e9697d43a1")}{STATUS_LABELS[status]}

@@ -1939,6 +1939,16 @@
     "marketing_delivery_subject": "Use a single-line subject without email headers or line breaks."
   },
   "audit": {
+    "completeVisit": "Complete appointment",
+    "sendThankYou": "Send thank-you SMS",
+    "reviewConsent": "Send only when the customer has agreed to review requests.",
+    "keepEditing": "Keep editing",
+
+    "scheduledRevenue": "Scheduled revenue · all future bookings",
+    "seriesTime": "Change series time",
+    "seriesTimeSave": "Save time",
+    "seriesTimeSaved": "Series rescheduled.",
+    "seriesTimeUnavailable": "Unable to move every appointment to that time.",
     "appointmentCount": "{count, plural, one {# appointment} other {# appointments}}",
     "loyaltyVisits": "{completed} of {total} loyalty visits completed",
     "calendarDialog": "{label} calendar",
@@ -2079,6 +2089,12 @@
     "test_failed": "The push service rejected this test. Check server configuration or re-enable this device.",
     "customer_registered_title": "New Customer Registered",
     "customer_registered_body": "A new customer has registered at 1200 HAIRSTUDIO.",
+    "series_event_title": "Series updated",
+    "series_event_body": "The series has changed.",
+    "appointment_rescheduled_title": "Appointment rescheduled",
+    "appointment_rescheduled_body": "An appointment has been rescheduled.",
+    "appointment_cancelled_title": "Appointment cancelled",
+    "appointment_cancelled_body": "An appointment has been cancelled.",
     "appointment_confirmed_title": "New Appointment",
     "appointment_confirmed_body": "A new appointment has been confirmed.",
     "appointment_time": "A new appointment has been booked for {time}.",
@@ -2110,6 +2126,12 @@
     "missing": "This record is no longer available. The relevant list has been opened.",
     "customer_registered_title": "New Customer Registered",
     "customer_registered_body": "A new customer created an account.",
+    "series_event_title": "Series updated",
+    "series_event_body": "The series has changed.",
+    "appointment_rescheduled_title": "Appointment rescheduled",
+    "appointment_rescheduled_body": "An appointment has been rescheduled.",
+    "appointment_cancelled_title": "Appointment cancelled",
+    "appointment_cancelled_body": "An appointment has been cancelled.",
     "appointment_confirmed_title": "New Appointment",
     "appointment_confirmed_body": "A new appointment was confirmed.",
     "appointmentTime": "A new appointment was booked for {time} (Zurich).",
@@ -2457,6 +2479,14 @@
     "verificationFailed": "We couldn't complete verification. Please request a new code."
   },
   "sms": {
+    "reviewUrl": "Google review URL",
+    "reviewButton": "Leave a Google review",
+
+    "disableTitle": "Disable SMS?",
+    "disableHelp": "You will no longer receive SMS confirmations, reminders or appointment updates.",
+    "disableAction": "Disable SMS",
+    "keepEnabled": "Keep SMS enabled",
+
     "heading": "SMS notifications",
     "bookingConsent": "Send me appointment confirmations and reminders by SMS.",
     "optional": "Optional. This applies to this and future appointments, including changes and cancellations. You can turn SMS off at any time using the link in a message.",
@@ -2521,6 +2551,7 @@
       "live": "LIVE — paid SMS"
     },
     "settings": {
+      "thank_you": "Thank-you SMS",
       "enabled": "Enable SMS globally",
       "confirmation": "Booking confirmations",
       "reminder": "Appointment reminders",
@@ -2541,6 +2572,7 @@
       "billableSegments": "Provider-reported segments"
     },
     "kinds": {
+      "thank_you": "Thank-you SMS",
       "confirmation": "Booking confirmation",
       "reminder": "Appointment reminder",
       "rescheduled": "Rescheduling confirmation",

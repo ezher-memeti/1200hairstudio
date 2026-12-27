@@ -1,4 +1,5 @@
 "use server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 import { scheduleAppointmentSms } from "@/lib/sms/booking";
 import { appointmentSmsEligibility } from "@/lib/sms/appointment";
@@ -104,6 +105,7 @@ export async function clearGuestBookingSession() {
 export async function updateAdminAppointment(
   input: {
     appointmentId: string;
+    sendThankYou?: boolean;
     status?: AppointmentStatus;
     notes?: string;
     serviceId?: string;
@@ -242,6 +244,14 @@ export async function updateAdminAppointment(
       return { error: error?.message ?? "Appointment was not found or could not be updated." };
     }
 
+    if (input.status === "completed" && input.sendThankYou === true) {
+      try {
+        const {data:{user}}=await supabase.auth.getUser();
+        const {error}=await createAdminClient().rpc("sms_request_thank_you",{p_id:updatedAppointment.id,p_actor:user?.id});
+        if(error)throw error;
+        scheduleAppointmentSms(updatedAppointment.id);
+      } catch(error) { console.warn("POST VISIT SMS QUEUE FAILED",safeLogDetails(error)); }
+    }
     let loyaltyWarning: string | null = null;
     if (input.status) {
       try {
@@ -415,7 +425,7 @@ export async function createAdminAppointment(input: {
     const { data: selectedCustomer, error: customerLookupError } = selectedCustomerId
       ? await supabase
           .from("customers")
-          .select("id, full_name, email, phone, is_registered")
+          .select("id, full_name, email, phone, is_registered, preferred_locale")
           .eq("id", selectedCustomerId)
           .maybeSingle()
       : { data: null, error: null };
@@ -500,6 +510,7 @@ export async function createAdminAppointment(input: {
         customer_id: appointmentCustomerId,
         service_id: validation.service.id,
         booking_source: "admin",
+        booking_locale: selectedCustomer?.preferred_locale === "en" ? "en" : "de",
         sms_confirmation_requested: input.sendConfirmationSms === true,
         sms_opt_in: recordConsent,
         customer_name: customerName,

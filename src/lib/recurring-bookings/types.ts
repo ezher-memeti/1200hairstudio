@@ -2,6 +2,7 @@ export const RECURRING_FREQUENCIES = ["weekly", "biweekly"] as const;
 export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number];
 
 export type RecurringBookingInput = {
+  requestId?: string;
   customerId?: string;
   serviceId: string;
   frequency: RecurringFrequency;

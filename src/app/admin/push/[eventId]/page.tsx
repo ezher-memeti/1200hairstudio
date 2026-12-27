@@ -12,12 +12,13 @@ export default async function PushDestination({ params }: { params: Promise<{ ev
   if (!user) return redirect(`/admin/login?push=${eventId}`);
   if (role !== "admin") return redirect("/account");
   const db = createAdminClient();
-  const { data: event } = await db.from("admin_push_events").select("kind,entity_id").eq("id", eventId).maybeSingle();
+  const { data: event } = await db.from("admin_push_events").select("kind,entity_id,series_summary").eq("id", eventId).maybeSingle();
+  if (event?.series_summary) return redirect("/admin/appointments#recurring-bookings");
   if (event?.kind === "customer_registered") {
     const { data } = await db.from("customers").select("id").eq("profile_id", event.entity_id).maybeSingle();
     if (data && isPushId(data.id)) return redirect(`/admin/customers?customerId=${data.id}`);
   }
-  if (event?.kind === "appointment_confirmed" || event?.kind === "appointment_completed") {
+  if (event?.kind === "appointment_confirmed" || event?.kind === "appointment_rescheduled" || event?.kind === "appointment_cancelled" || event?.kind === "appointment_completed") {
     const { data } = await db.from("appointments").select("id,start_at").eq("id", event.entity_id).maybeSingle();
     if (data && isPushId(data.id)) return redirect(`/admin/appointments?view=day&date=${getZurichDateKeyFromIso(data.start_at)}&appointmentId=${data.id}`);
   }

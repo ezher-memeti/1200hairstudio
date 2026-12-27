@@ -1,4 +1,5 @@
 "use client";
+import { outstandingBalance } from "@/lib/finance/outstanding";
 import TwilioFinancePanel from "@/components/admin/twilio-finance/TwilioFinancePanel";
 import { useLocale as useInterfaceLocale } from "next-intl";
 import { textFor as interfaceText } from "@/i18n/text";
@@ -98,9 +99,11 @@ export default function AdminDashboardView(props: Props) {
   );
   const month = props.monthComparison.current.totals;
   const topService = props.monthComparison.servicePerformance[0]?.service ?? "No data";
-  const outstanding = props.finance.appointments.filter((item) => item.amountDue > item.netPaid);
+  const forecast = props.finance.appointments.reduce((sum, item) =>
+    sum + (item.appointmentStatus === "confirmed" && Date.parse(item.startAt) > nowMs ? item.amountDue : 0), 0);
+  const outstanding = props.finance.appointments.filter((item) => outstandingBalance(item) > 0);
   const outstandingTotal = outstanding.reduce(
-    (sum, item) => sum + Math.max(0, item.amountDue - item.netPaid),
+    (sum, item) => sum + outstandingBalance(item),
     0,
   );
   const unsentReceipts = props.finance.receipts.filter((item) => !item.emailed_at);
@@ -178,7 +181,7 @@ export default function AdminDashboardView(props: Props) {
 
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(260px,.75fr)] xl:gap-5">
         <RevenuePerformance trend={trend} trendRange={trendRange} onRangeChange={setTrendRange} />
-        <BusinessSnapshot month={month} topService={topService} />
+        <BusinessSnapshot forecast={forecast} month={month} topService={topService} />
       </div>
 
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 xl:gap-5">
@@ -374,9 +377,11 @@ function RevenuePerformance({
 }
 
 function BusinessSnapshot({
+  forecast,
   month,
   topService,
 }: {
+  forecast: number;
   month: FinanceComparison["current"]["totals"];
   topService: string;
 }) {
@@ -384,7 +389,9 @@ function BusinessSnapshot({
 
   const ui = useTranslations("ui");
 
+  const audit = useTranslations("audit");
   const rows = [
+    [audit("scheduledRevenue"), money(forecast)],
     ["Net revenue", money(month.netRevenue)],
     ["Completed appointments", String(month.completedAppointments)],
     ["Average ticket", money(month.averageTicket)],

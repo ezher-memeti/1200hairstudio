@@ -19,9 +19,11 @@ export async function POST(request:Request){
    return data===null?smsReply({success:false,code:"invalid_link"},404):smsReply({success:true,enabled:data});
   }
   if(body.token!==undefined){
-   if(typeof body.token!=="string"||body.enabled===true)return smsReply({success:false,code:"forbidden"},403);
+   if(typeof body.token!=="string")return smsReply({success:false,code:"forbidden"},403);
    const managed=await resolveManagedAppointment(body.token);if(!managed)return smsReply({success:false,code:"forbidden"},403);
-   if(body.enabled===false){const {error}=await db.rpc("sms_stop_managed_appointment",{p_id:managed.appointment.id});if(error)throw error;}
+   if(typeof body.enabled==="boolean"){
+     const {error}=await db.rpc("sms_managed_preference",{p_id:managed.appointment.id,p_enabled:body.enabled});if(error)throw error;
+   }
    const {data,error}=await db.rpc("sms_has_consent",{p_appointment:managed.appointment.id});if(error)throw error;return smsReply({success:true,enabled:!!data});
   }
   const {user,role}=await getCurrentUserRole();if(!user)return smsReply({success:false,code:"unauthenticated"},401);if(role!=="customer")return smsReply({success:false,code:"forbidden"},403);

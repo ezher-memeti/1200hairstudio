@@ -1,4 +1,5 @@
 "use client";
+import { seriesMessage } from "@/lib/recurring-bookings/notification";
 import { useActionToast } from "@/components/notifications/ActionFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CalendarCheck, Check, CheckCheck, Circle, Loader2, UserPlus, X } from "lucide-react";
@@ -121,7 +122,7 @@ export default function NotificationCenter() {
               return <li key={row.id} className={`flex min-w-0 gap-1 transition-colors ${row.read_at ? "opacity-65 hover:opacity-100" : "bg-surface/50"}`}>
                 <button type="button" disabled={busy} onClick={() => change(row, "open")} className="flex min-w-0 flex-1 items-start gap-3 px-2 py-4 text-left transition-colors hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                   <Icon size={18} strokeWidth={1.4} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-                  <span className="min-w-0"><span className="flex items-center gap-2 text-sm font-semibold text-foreground">{t(`${row.kind}_title`)}{!row.read_at && <span className="size-1 shrink-0 bg-accent" aria-label={t("unread")} />}</span><span className="mt-1 block break-words text-xs leading-5 text-foreground-secondary">{row.kind === "appointment_confirmed" && time ? t("appointmentTime", { time }) : t(`${row.kind}_body`)}</span><time dateTime={row.created_at} title={new Intl.DateTimeFormat(locale === "de" ? "de-CH" : "en-GB", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" }).format(new Date(row.created_at))} className="mt-2 block text-[10px] text-foreground-muted">{relativeNotificationTime(row.created_at, locale)}</time></span>
+                  <span className="min-w-0"><span className="flex items-center gap-2 text-sm font-semibold text-foreground">{row.series_summary ? seriesMessage(row.series_summary,locale).title : t(`${row.kind}_title`)}{!row.read_at && <span className="size-1 shrink-0 bg-accent" aria-label={t("unread")} />}</span><span className="mt-1 block break-words text-xs leading-5 text-foreground-secondary">{row.series_summary ? seriesMessage(row.series_summary,locale).body : row.kind === "appointment_confirmed" && time ? t("appointmentTime", { time }) : t(`${row.kind}_body`)}</span><time dateTime={row.created_at} title={new Intl.DateTimeFormat(locale === "de" ? "de-CH" : "en-GB", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" }).format(new Date(row.created_at))} className="mt-2 block text-[10px] text-foreground-muted">{relativeNotificationTime(row.created_at, locale)}</time></span>
                 </button>
                 <button type="button" disabled={busy} className={`${control} my-2 shrink-0 self-start px-2`} onClick={() => change(row, "toggle")} aria-label={t(row.read_at ? "markUnread" : "markRead")}>{row.read_at ? <Circle size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}</button>
               </li>;

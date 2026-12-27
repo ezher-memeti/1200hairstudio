@@ -47,7 +47,7 @@
     "test:twilio-finance-ui": "node scripts/test-twilio-finance-browser.cjs",
     "test:sms-appointments": "node scripts/test-sms-appointment-controls.cjs && node scripts/test-email-safety.cjs",
     "test:sms-appointments-ui": "node scripts/test-sms-appointment-browser.cjs",
-    "test:sms-management": "node scripts/test-sms-management-links.cjs && node scripts/test-sms-management-pipeline.cjs",
+    "test:sms-management": "node scripts/test-sms-management-links.cjs && node scripts/test-sms-management-pipeline.cjs && node scripts/test-unified-sms.cjs && node scripts/test-unified-sms-db.cjs",
     "test:dropdown-keyboard-ui": "node scripts/test-select-position.cjs && node scripts/test-dropdown-keyboard-browser.cjs",
     "test:dropdowns-ui": "node scripts/test-dropdowns-browser.cjs",
     "test:phone": "node scripts/test-phone-presentation.cjs",

@@ -1,3 +1,4 @@
+import { outstandingBalance } from "@/lib/finance/outstanding";
 import type { FinanceAppointment, FinanceTransaction } from "@/lib/finance/types";
 
 export type ComparisonRange = "today" | "week" | "month" | "year" | "custom";
@@ -68,7 +69,7 @@ function aggregatePeriod(range: ComparisonRange, period: { start: string; end: s
   const totalPayments = payments.reduce((sum, item) => sum + item.amount, 0);
   const refundTotal = refunds.reduce((sum, item) => sum + item.amount, 0);
   const netRevenue = totalPayments - refundTotal;
-  const totals: ComparisonTotals = { netRevenue, grossSales: completedAppointments.reduce((sum, item) => sum + item.originalPrice, 0), discounts: completedAppointments.reduce((sum, item) => sum + item.discountAmount, 0), refunds: refundTotal, completedAppointments: completedAppointments.length, averageTicket: paymentIds.size ? netRevenue / paymentIds.size : 0, totalPayments, outstandingAmount: periodAppointments.reduce((sum, item) => sum + Math.max(0, item.amountDue - item.netPaid), 0) };
+  const totals: ComparisonTotals = { netRevenue, grossSales: completedAppointments.reduce((sum, item) => sum + item.originalPrice, 0), discounts: completedAppointments.reduce((sum, item) => sum + item.discountAmount, 0), refunds: refundTotal, completedAppointments: completedAppointments.length, averageTicket: paymentIds.size ? netRevenue / paymentIds.size : 0, totalPayments, outstandingAmount: periodAppointments.reduce((sum, item) => sum + outstandingBalance(item), 0) };
   const points = new Map(axis(range, period).map((item) => [item.key, { ...item, revenue: 0, appointments: 0, paid: 0, paidIds: new Set<string>() }]));
   periodTransactions.forEach((item) => { const point = points.get(position(range, item.paid_at, period)); if (!point) return; point.revenue += item.transaction_type === "payment" ? item.amount : -item.amount; if (item.transaction_type === "payment") { point.paid += item.amount; point.paidIds.add(item.appointment_id); } });
   completedAppointments.forEach((item) => { const point = points.get(position(range, item.startAt, period)); if (point) point.appointments += 1; });
@@ -86,6 +87,6 @@ export function calculateFinanceComparison(input: { range: ComparisonRange; cust
   const servicePerformance = [...serviceNames].map((service) => ({ service, current: serviceTotal(current.transactions, service), previous: serviceTotal(previous.transactions, service) })).sort((a, b) => b.current - a.current);
   const weekdayPerformance = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => { const appointments = input.appointments.filter((item) => inPeriod(item.startAt, periods.current) && item.appointmentStatus === "completed" && ((parseKey(dateKey(new Date(item.startAt))).getUTCDay() + 6) % 7) === index); const appointmentIds = new Set(appointments.map((item) => item.appointmentId)); const revenue = current.transactions.filter((item) => appointmentIds.has(item.appointment_id)).reduce((sum, item) => sum + (item.transaction_type === "payment" ? item.amount : -item.amount), 0); return { label, revenue, appointments: appointments.length }; });
   const paymentMethods = Object.entries(current.transactions.filter((item) => item.transaction_type === "payment").reduce<Record<string, number>>((result, item) => { result[item.payment_method] = (result[item.payment_method] ?? 0) + item.amount; return result; }, {})).map(([method, amount]) => ({ method, amount })).sort((a, b) => b.amount - a.amount);
-  const outstandingAppointments = input.appointments.filter((item) => inPeriod(item.startAt, periods.current) && item.amountDue > item.netPaid).sort((a, b) => (b.amountDue - b.netPaid) - (a.amountDue - a.netPaid));
+  const outstandingAppointments = input.appointments.filter((item) => inPeriod(item.startAt, periods.current) && outstandingBalance(item) > 0).sort((a, b) => (b.amountDue - b.netPaid) - (a.amountDue - a.netPaid));
   return { range: input.range, current: { ...periods.current, totals: current.totals, series: current.series }, previous: { ...periods.previous, totals: previous.totals, series: previous.series }, changes, servicePerformance, weekdayPerformance, paymentMethods, recentTransactions: current.transactions.slice(0, 8), outstandingAppointments };
 }

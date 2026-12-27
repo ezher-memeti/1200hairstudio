@@ -1,4 +1,5 @@
 import "server-only";
+import { outstandingBalance } from "@/lib/finance/outstanding";
 import { requireAdminUser } from "@/lib/auth/customer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parsePage, type PageResult, type PageSearchParams } from "@/lib/pagination";
@@ -36,5 +37,17 @@ export async function getCustomerWorkspacePage(customerId: string, kind: "histor
   const { data, error } = await createAdminClient().rpc("dashboard_customer_workspace", { p_customer: customerId, p_kind: kind, p_page: request.page, p_size: request.pageSize });
   if (error || !data) throw new Error("Unable to load customer history.");
   const result = data as PageResult<AdminCustomerAppointment | WorkspaceActivity>;
-  return { ...result, items: kind === "activity" ? result.items : (result.items as AdminCustomerAppointment[]).map(item => formatDirectoryAppointment(item)!) };
+  if (kind === "activity") return result;
+  const appointments = result.items as AdminCustomerAppointment[];
+  const completedIds = appointments.filter(item => item.status === "completed").map(item => item.id);
+  const balances = new Map<string, number>();
+  if (completedIds.length) {
+    const {data: finance, error} = await createAdminClient().from("appointment_finance_summary")
+      .select("appointment_id,appointment_status,amount_due,net_paid").in("appointment_id",completedIds);
+    if (error) throw new Error("Unable to load appointment balances.");
+    for (const row of finance ?? []) {
+      balances.set(row.appointment_id, outstandingBalance({appointmentStatus:row.appointment_status,amountDue:Number(row.amount_due),netPaid:Number(row.net_paid)}));
+    }
+  }
+  return { ...result, items: appointments.map(item => ({...formatDirectoryAppointment(item)!, outstanding: balances.get(item.id) ?? 0})) };
 }

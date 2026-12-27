@@ -52,7 +52,12 @@ export async function handleSmsAdmin(request:Request,action:"settings"|"history"
     const {data:stored,error:scopeError}=await db.from("sms_settings").select("environment").eq("singleton",true).single();if(scopeError)throw scopeError;
     if(stored.environment==="production")return smsReply({success:false,code:"production_settings_protected"},409);
    }
-   if(Object.keys(body).some(x=>![...booleans,...integers].includes(x))||booleans.some(k=>typeof body[k]!=="boolean")||integers.some(k=>!Number.isInteger(body[k]))||Number(body.reminder_minutes)<30||Number(body.reminder_minutes)>10080||Number(body.second_minutes)<15||Number(body.second_minutes)>10080||Number(body.monthly_limit)<1||Number(body.monthly_limit)>10000||(body.second_reminder&&Number(body.second_minutes)>=Number(body.reminder_minutes)))return smsReply({success:false,code:"invalid_request"},400);
+   if(Object.keys(body).some(x=>![...booleans,...integers,"thank_you","review_url"].includes(x))||booleans.some(k=>typeof body[k]!=="boolean")||integers.some(k=>!Number.isInteger(body[k]))||Number(body.reminder_minutes)<30||Number(body.reminder_minutes)>10080||Number(body.second_minutes)<15||Number(body.second_minutes)>10080||Number(body.monthly_limit)<1||Number(body.monthly_limit)>10000||(body.second_reminder&&Number(body.second_minutes)>=Number(body.reminder_minutes)))return smsReply({success:false,code:"invalid_request"},400);
+   if(body.thank_you!==undefined && typeof body.thank_you!=="boolean")return smsReply({success:false,code:"invalid_request"},400);
+   if(body.review_url!==undefined){
+    if(typeof body.review_url!=="string"||body.review_url.length>1000)return smsReply({success:false,code:"invalid_request"},400);
+    if(body.review_url){const url=new URL(body.review_url);if(url.protocol!=="https:"||url.username||url.password||!["g.page","search.google.com","maps.google.com","www.google.com","google.com","maps.app.goo.gl"].includes(url.hostname))return smsReply({success:false,code:"invalid_request"},400);}
+   }
    const {error}=await db.rpc("sms_save_settings",{p_values:body,p_environment:c.environment,p_mode:c.mode});if(error)throw error;return smsReply({success:true});
   }
   if(Object.keys(body).some(x=>!["recipient","kind","locale","preview","confirmed","operationId"].includes(x))||typeof body.kind!=="string"||!smsKinds.includes(body.kind as SmsKind)||!isLocale(body.locale)||typeof body.preview!=="boolean")return smsReply({success:false,code:"invalid_request"},400);

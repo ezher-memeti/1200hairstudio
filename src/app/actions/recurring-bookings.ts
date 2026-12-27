@@ -4,7 +4,7 @@ import { publicBookingModeError } from "@/lib/site-mode-booking";
 import { revalidatePath } from "next/cache";
 import { requireAdminUser, requireCustomerUser } from "@/lib/auth/customer";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildRecurringBookingTemplate, createRecurringBookingSeries, getRecurringOpenBusinessWeekdays, previewRecurringBooking, previewRecurringBookingRemoval, removeRecurringAppointmentOccurrence, removeRecurringBookingSeries, setRecurringBookingState } from "@/lib/recurring-bookings/service";
+import { rescheduleSeriesTime, buildRecurringBookingTemplate, createRecurringBookingSeries, getRecurringOpenBusinessWeekdays, previewRecurringBooking, previewRecurringBookingRemoval, removeRecurringAppointmentOccurrence, removeRecurringBookingSeries, setRecurringBookingState } from "@/lib/recurring-bookings/service";
 import type { RecurringBookingInput } from "@/lib/recurring-bookings/types";
 import { getAvailableSlotTimes } from "@/lib/public/available-slots";
 import { addDaysToDateKey, getCurrentZurichDateTime, getWeekdayNumber, parseDateKey } from "@/lib/public/booking-availability-utils";
@@ -86,7 +86,7 @@ export async function previewCustomerRecurringRemoval(seriesId: string) {
 export async function removeCustomerRecurringBooking(seriesId: string) {
   try {
     await assertCustomerOwnsSeries(seriesId);
-    const result = await removeRecurringBookingSeries(seriesId);
+    const result = await removeRecurringBookingSeries(seriesId, "customer");
     refresh();
     return { error: null, result };
   } catch (error) {
@@ -127,7 +127,7 @@ export async function previewAdminRecurringRemoval(seriesId: string) {
 export async function removeAdminRecurringBooking(seriesId: string) {
   try {
     await requireAdminUser();
-    const result = await removeRecurringBookingSeries(seriesId);
+    const result = await removeRecurringBookingSeries(seriesId, "admin");
     refresh();
     return { error: null, result };
   } catch (error) {
@@ -153,4 +153,14 @@ export async function removeAdminRecurringAppointment(appointmentId: string) {
   } catch (error) {
     return { error: message(error), result: null };
   }
+}
+
+export async function changeRecurringTime(id: string, time: string, source: "admin" | "customer") {
+  try {
+    if (source === "admin") await requireAdminUser();
+    else { await assertCustomerOwnsSeries(id); source = "customer"; }
+    await rescheduleSeriesTime(id,time,source);
+    refresh();
+    return { success: true };
+  } catch { return { success: false }; }
 }

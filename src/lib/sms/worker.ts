@@ -1,5 +1,5 @@
+import { compactSeriesSms } from "@/lib/recurring-bookings/notification";
 import { createHash, randomBytes } from "node:crypto";
-import { getStoredBookingManagementUrl } from "@/lib/appointments/management";
 import { smsPublicLinks, syntheticSmsLinks } from "./links";
 import { parseContactPhone } from "@/lib/phone";
 import { safeLogDetails } from "@/lib/logging";
@@ -66,27 +66,14 @@ async function dispatchJobs(db:ReturnType<typeof createAdminClient>,jobs:Claimed
      const links = job.is_test ? syntheticSmsLinks(locale,c.localLive) : {
        ...smsPublicLinks(locale), managementUrl: undefined as string | undefined,
      };
-     if(!job.is_test && job.kind!=="cancelled" && job.appointment_id){
-       try {
-         links.managementUrl=await getStoredBookingManagementUrl(job.appointment_id,locale,job) ?? undefined;
-       } catch(error) {
-         const reason=error instanceof Error && /^management_(lookup_failed|key_unavailable|cipher_invalid|decryption_failed|binding_failed|claim_changed)$/.test(error.message)
-           ? error.message : "management_lookup_failed";
-         console.warn("SMS MANAGEMENT PREPARATION RETRY",{jobId:job.id,reason});
-         const finish=await db.rpc("sms_finish",{p_id:job.id,p_claim:job.claim_token,p_result:{status:"PENDING",error:reason}});
-         if(finish.error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(finish.error));
-         processed++;continue;
-       }
-     }
-     if(job.kind!=='cancelled'&&!links.managementUrl){
-      const {error}=await db.rpc("sms_finish",{p_id:job.id,p_claim:job.claim_token,p_result:{status:"SKIPPED",error:"management_link_unavailable"}});
-      if(error)console.warn("SMS RESULT PERSISTENCE FAILED",safeLogDetails(error));
-      processed++;continue;
-     }
      const preferenceToken = randomBytes(16).toString("base64url");
-     if (!job.is_test) links.preferencesUrl += "#" + preferenceToken;
+     const unifiedUrl = new URL("/s/" + preferenceToken,links.preferencesUrl).href;
+     links.managementUrl=unifiedUrl;
+     links.preferencesUrl=unifiedUrl;
      const permissionArgs = {p_id:job.id,p_claim:job.claim_token,p_phone:phone};
-     const body=smsText(job.kind as SmsKind,current.start,locale,links),estimate=smsSegments(body);
+     const summary=current.series;
+     const body=summary ? compactSeriesSms(summary,locale,unifiedUrl) : smsText(job.kind as SmsKind,current.start,locale,links);
+     const estimate=smsSegments(body);
      const {data:permission,error:permissionError}=await db.rpc(job.is_test ? "sms_authorize_dispatch" : "sms_dispatch_with_preference",{
       ...permissionArgs,p_segments:estimate.segments,
       ...job.is_test ? {} : {p_hash:createHash("sha256").update(preferenceToken).digest("hex")}

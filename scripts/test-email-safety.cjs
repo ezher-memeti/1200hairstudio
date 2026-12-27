@@ -64,6 +64,19 @@ async function test(name, fn) { await fn(); results.push(name); console.log(`PAS
   const captured = [];
   console.error = (...args) => captured.push(args.map((v) => v instanceof Error ? v.message : JSON.stringify(v)).join(" "));
   try {
+    await test("Completion is independent of optional review SMS and queue failures", async () => {
+      for(const sendThankYou of [false,true]) {
+        const db=database({profiles:[{id:"admin",role:"admin"}],appointments:[appointment]});let requests=0;
+        const actions=load("src/app/actions/appointments.ts",{
+          "next/cache":{revalidatePath(){}},
+          "@/lib/supabase/server":{createClient:async()=>db},
+          "@/lib/supabase/admin":{createAdminClient:()=>({rpc:async(name,args)=>{assert.equal(name,"sms_request_thank_you");assert.equal(args.p_actor,"admin");requests++;return {error:{code:"temporary"}}}})},
+          "@/lib/loyalty/process-completed-appointment":{processAppointmentStatusForLoyalty:async()=>{}}
+        });
+        const result=await actions.updateAdminAppointment({appointmentId:"appointment",status:"completed",sendThankYou});
+        assert.equal(result.error,null);assert.equal(db.tables.appointments[0].status,"completed");assert.equal(requests,sendThankYou?1:0);
+      }
+    });
     for (const enabled of [false, true]) {
       await test(`Admin actions respect global settings (${enabled ? "enabled" : "disabled"})`, async () => {
         const db = database({ profiles: [{ id: "admin", role: "admin" }], appointments: [appointment], services: [service] });

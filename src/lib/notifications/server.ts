@@ -6,7 +6,7 @@ import { isPushId } from "@/lib/push/preferences";
 import { getZurichDateKeyFromIso } from "@/lib/appointments/date-utils";
 import type { AdminNotification } from "./types";
 
-const fields = "id,kind,entity_id,starts_at,booking_source,created_at,read_at";
+const fields = "id,kind,entity_id,starts_at,booking_source,series_summary,created_at,read_at";
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/;
 function validTime(value: unknown): value is string {
   return typeof value === "string" && timestamp.test(value) && Number.isFinite(Date.parse(value));
@@ -44,6 +44,7 @@ async function mutationBody(request: Request) {
   return body as Record<string, unknown>;
 }
 export async function resolveNotificationTarget(db: ReturnType<typeof createAdminClient>, row: AdminNotification) {
+  if (row.series_summary) return { href: "/admin/appointments#recurring-bookings", missing: false };
   if (row.kind === "calendar_integration_issue") return { href: "/admin/settings/integrations", missing: false };
   const fallback = row.kind === "customer_registered" ? "/admin/customers" : "/admin/appointments";
   if (!isPushId(row.entity_id)) return { href: fallback, missing: true };
@@ -52,7 +53,7 @@ export async function resolveNotificationTarget(db: ReturnType<typeof createAdmi
     if (error) throw error;
     return data && isPushId(data.id) ? { href: `/admin/customers?customerId=${data.id}`, missing: false } : { href: "/admin/customers", missing: true };
   }
-  if (row.kind === "appointment_confirmed" || row.kind === "appointment_completed") {
+  if (row.kind === "appointment_confirmed" || row?.kind === "appointment_rescheduled" || row?.kind === "appointment_cancelled" || row.kind === "appointment_completed") {
     const { data, error } = await db.from("appointments").select("id,start_at").eq("id", row.entity_id).maybeSingle();
     if (error) throw error;
     if (data && isPushId(data.id) && Number.isFinite(Date.parse(data.start_at))) {

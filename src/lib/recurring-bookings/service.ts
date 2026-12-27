@@ -1,6 +1,6 @@
 import { safeLogDetails } from "@/lib/logging";
 import { publicBookingModeError } from "@/lib/site-mode-booking";
-import { getActiveBookingLocale } from "@/i18n/server";
+import { notificationLocale } from "@/i18n/config";
 import "server-only";
 
 import { getUtcIsoForZurichDateTime } from "@/lib/appointments/availability";
@@ -14,7 +14,7 @@ import { getOpenBusinessWeekdays } from "@/lib/public/business-hours-utils";
 import { addDaysToDateKey, getCurrentZurichDateTime, getWeekdayNumber, parseDateKey } from "@/lib/public/booking-availability-utils";
 import { sendRecurringBookingConfirmationEmail, sendRecurringBookingPausedEmail, sendRecurringBookingRemovedEmail, sendRecurringBookingResumedEmail, type RecurringEmailDetails } from "@/lib/email/recurring";
 import { APPOINTMENT_FINANCIAL_HISTORY_MESSAGE, getProtectedAppointmentIds, isAppointmentForeignKeyError } from "@/lib/appointments/deletion-protection";
-import { isAppointmentTimeConflictError } from "@/lib/appointments/write-errors";
+import { randomUUID } from "node:crypto";
 
 function validateInput(input: RecurringBookingInput) {
   if (!input.serviceId || !RECURRING_FREQUENCIES.includes(input.frequency) || input.weekday < 1 || input.weekday > 7 || !/^\d{2}:\d{2}$/.test(input.startTime) || !/^\d{4}-\d{2}-\d{2}$/.test(input.startsOn) || !input.endsOn || !/^\d{4}-\d{2}-\d{2}$/.test(input.endsOn)) throw new Error("Complete all recurring booking fields, including an end date.");
@@ -82,7 +82,7 @@ export async function buildRecurringBookingTemplate(seriesId: string): Promise<R
     customerId: series.customer_id,
     serviceId: series.service_id,
     frequency: series.frequency,
-    weekday: series.weekday,
+    weekday: series.weekday || 7,
     startTime: series.start_time.slice(0, 5),
     startsOn,
     endsOn: knownDuration ? addMonthsToDateKey(startsOn, knownDuration) : addDaysToDateKey(startsOn, durationDays),
@@ -108,64 +108,28 @@ export async function previewRecurringBooking(input: RecurringBookingInput, opti
   return { occurrences };
 }
 
-async function generateOccurrences(series: RecurringBookingRecord, bookingSource: "admin" | "customer", fromDate?: string | null) {
+async function applySeries(id: string, action: string, source: "admin" | "customer", template: object = {}, slots: object[] = []) {
+  const { data, error } = await createAdminClient().rpc("series_apply", {
+    p_id: id, p_action: action, p_source: source, p_template: template, p_slots: slots,
+  });
+  if (error || !data) throw new Error(error?.message ?? "Unable to update recurring booking.");
+  return data as RecurringBookingRecord;
+}
+
+async function generateOccurrences(id: string, input: RecurringBookingInput & {customerId: string}, source: "admin" | "customer", action: "created" | "resumed", fromDate?: string) {
   const admin = createAdminClient();
-  const [{ data: customer }, { data: service }] = await Promise.all([
-    admin.from("customers").select("id,full_name,email,phone,preferred_locale").eq("id", series.customer_id).maybeSingle(),
-    admin.from("services").select("id,name,price,is_active").eq("id", series.service_id).maybeSingle(),
-  ]);
-  if (!customer || !service?.is_active) throw new Error("Customer or service is unavailable.");
-  if (!series.ends_on) throw new Error("Recurring booking has no end date.");
-  const bookingLocale = await getActiveBookingLocale(customer.preferred_locale);
-  const preview = await previewRecurringBooking(
-    { customerId: series.customer_id, serviceId: series.service_id, frequency: series.frequency, weekday: series.weekday, startTime: series.start_time.slice(0, 5), startsOn: series.starts_on, endsOn: series.ends_on },
-    { fromDate, enforceCustomerPolicy: bookingSource === "customer" },
-  );
-  let createdCount = 0;
-  async function recordConcurrentConflict(occurrenceDate: string) {
-    const { error } = await admin.from("recurring_booking_conflicts").upsert(
-      {
-        recurring_booking_id: series.id,
-        occurrence_date: occurrenceDate,
-        reason: "Time unavailable due to a concurrent booking",
-        status: "unresolved",
-      },
-      { onConflict: "recurring_booking_id,occurrence_date" },
-    );
-    if (error) throw error;
-  }
-  for (const occurrence of preview.occurrences) {
-    if (!occurrence.available) {
-      const { error } = await admin.from("recurring_booking_conflicts").upsert({ recurring_booking_id: series.id, occurrence_date: occurrence.occurrenceDate, reason: occurrence.reason ?? "Unavailable", status: "unresolved" }, { onConflict: "recurring_booking_id,occurrence_date", ignoreDuplicates: true });
-      if (error && error.code !== "23505") throw error;
-      continue;
-    }
+  const { data: customer, error } = await admin.from("customers").select("preferred_locale").eq("id", input.customerId).single();
+  if (error || !customer) throw new Error("Customer is unavailable.");
+  const locale = notificationLocale(customer.preferred_locale,undefined);
+  const preview = await previewRecurringBooking(input, { fromDate, enforceCustomerPolicy: source === "customer" });
+  const slots = preview.occurrences.map(slot => {
+    if (!slot.available) return slot;
     const credentials = createBookingCredentials();
-    const price = Number(service.price);
-    const { data: existingOccurrence } = await admin.from("appointments").select("id,status").eq("recurring_booking_id", series.id).eq("recurring_occurrence_date", occurrence.occurrenceDate).maybeSingle();
-    if (existingOccurrence) {
-      if (existingOccurrence.status === "cancelled") {
-        const { error: restoreError } = await admin.from("appointments").update({ start_at: occurrence.startAt, end_at: occurrence.endAt, status: "confirmed", cancelled_at: null, updated_at: new Date().toISOString() }).eq("id", existingOccurrence.id).eq("status", "cancelled");
-        if (isAppointmentTimeConflictError(restoreError)) {
-          await recordConcurrentConflict(occurrence.occurrenceDate);
-          continue;
-        }
-        if (restoreError) throw restoreError;
-      }
-      continue;
-    }
-    const { error } = await admin.from("appointments").insert({ sms_confirmation_requested: false, booking_locale: bookingLocale, customer_id: customer.id, service_id: service.id, booking_source: bookingSource, customer_name: customer.full_name, customer_email: customer.email || null, customer_phone: customer.phone || null, start_at: occurrence.startAt, end_at: occurrence.endAt, status: "confirmed", original_price: price, discount_amount: 0, final_price: price, promotion_id: null, discount_source: null, discount_label: null, discount_type: null, discount_value: null, booking_reference: credentials.bookingReference, manage_token_hash: credentials.managementTokenHash, ...(credentials.encryptedManagementToken ? {encrypted_manage_token: credentials.encryptedManagementToken} : {}), recurring_booking_id: series.id, recurring_occurrence_date: occurrence.occurrenceDate });
-    if (isAppointmentTimeConflictError(error)) {
-      await recordConcurrentConflict(occurrence.occurrenceDate);
-      continue;
-    }
-    if (error && error.code !== "23505") throw error;
-    if (!error) createdCount += 1;
-  }
-  const { count: totalOccurrences } = await admin.from("appointments").select("id", { count: "exact", head: true }).eq("recurring_booking_id", series.id).neq("status", "cancelled");
-  const { error: updateError } = await admin.from("recurring_bookings").update({ total_occurrences: totalOccurrences ?? createdCount, updated_at: new Date().toISOString() }).eq("id", series.id);
-  if (updateError) throw updateError;
-  return preview;
+    return { ...slot, reference: credentials.bookingReference, hash: credentials.managementTokenHash, encrypted: credentials.encryptedManagementToken };
+  });
+  const series = await applySeries(id, action, source, {customer_id: input.customerId, service_id: input.serviceId, starts_on: input.startsOn,
+    ends_on: input.endsOn, frequency: input.frequency, weekday: input.weekday, start_time: input.startTime, locale}, slots);
+  return { series, preview };
 }
 
 export async function createRecurringBookingSeries(input: RecurringBookingInput & { customerId: string }, bookingSource: "admin" | "customer") {
@@ -175,12 +139,7 @@ export async function createRecurringBookingSeries(input: RecurringBookingInput 
   }
   validateInput(input);
   if (weekdayForDateKey(input.startsOn) !== input.weekday) throw new Error("Starting date must match the selected weekday.");
-  const openWeekdays = await getRecurringOpenBusinessWeekdays();
-  if (!openWeekdays.includes(input.weekday)) throw new Error("Choose one of the studio's regular working days.");
-  const admin = createAdminClient();
-  const { data: series, error } = await admin.from("recurring_bookings").insert({ customer_id: input.customerId, service_id: input.serviceId, frequency: input.frequency, weekday: input.weekday, start_time: input.startTime, starts_on: input.startsOn, ends_on: input.endsOn, is_active: true, status: "active", total_occurrences: 0 }).select("*").single();
-  if (error || !series) throw error ?? new Error("Unable to create recurring booking.");
-  const preview = await generateOccurrences(series as RecurringBookingRecord, bookingSource);
+  const {series, preview} = await generateOccurrences(input.requestId ?? randomUUID(), input, bookingSource, "created");
   try {
     const [details, runtimeSettings] = await Promise.all([
       getRecurringEmailDetails(series as RecurringBookingRecord),
@@ -201,18 +160,33 @@ export async function setRecurringBookingState(seriesId: string, action: "pause"
   const { data: existingSeries } = await admin.from("recurring_bookings").select("*").eq("id", seriesId).maybeSingle();
   if (!existingSeries) throw new Error("Recurring booking not found.");
   const emailDetails = await getRecurringEmailDetails(existingSeries as RecurringBookingRecord);
-  const now = new Date().toISOString();
-  const payload = action === "pause" ? { is_active: false, status: "paused", paused_at: now, updated_at: now } : action === "resume" ? { is_active: true, status: "active", paused_at: null, updated_at: now } : { is_active: false, status: "cancelled", cancelled_at: now, updated_at: now };
-  const { data, error } = await admin.from("recurring_bookings").update(payload).eq("id", seriesId).select("*").single();
-  if (error || !data) throw error ?? new Error("Unable to update recurring booking.");
-  if (action === "cancel" || action === "pause") await admin.from("appointments").update({ status: "cancelled", cancelled_at: now, updated_at: now }).eq("recurring_booking_id", seriesId).eq("status", "confirmed").gt("start_at", now);
+  const data = action === "resume"
+    ? (await generateOccurrences(seriesId, {customerId:existingSeries.customer_id, serviceId:existingSeries.service_id,
+        frequency:existingSeries.frequency, weekday:existingSeries.weekday || 7, startTime:existingSeries.start_time.slice(0,5),
+        startsOn:existingSeries.starts_on, endsOn:existingSeries.ends_on}, bookingSource, "resumed", getCurrentZurichDateTime().dateKey)).series
+    : await applySeries(seriesId, action === "pause" ? "paused" : "cancelled", bookingSource);
   if (action === "resume") {
-    await generateOccurrences(data as RecurringBookingRecord, bookingSource, new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
     await sendRecurringNotification("resumed", await getRecurringEmailDetails(data as RecurringBookingRecord));
   } else if (action === "pause") {
     await sendRecurringNotification("paused", emailDetails);
   }
   return data as RecurringBookingRecord;
+}
+
+export async function rescheduleSeriesTime(seriesId: string, time: string, source: "admin" | "customer") {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Invalid time.");
+  const db = createAdminClient();
+  const {data:rows,error} = await db.from("appointments").select("id,service_id,recurring_occurrence_date,start_at")
+    .eq("recurring_booking_id", seriesId).eq("status","confirmed").gt("start_at",new Date().toISOString());
+  if (error || !rows?.length) throw new Error("No upcoming appointments.");
+  const slots = await Promise.all(rows.map(async row => {
+    const day = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Zurich",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(row.start_at));
+    const options = await getAvailableSlots(row.service_id,day,{excludeAppointmentId:row.id,enforceCustomerPolicy:source==="customer",bookingContext:"recurring"});
+    const slot = options.find(candidate=>zurichTime(candidate.slot_start)===time);
+    if (!slot) throw new Error("Time unavailable for one or more occurrences.");
+    return {occurrenceDate:row.recurring_occurrence_date,previousStart:row.start_at,startAt:slot.slot_start,endAt:slot.slot_end};
+  }));
+  await applySeries(seriesId,"rescheduled",source,{start_time:time},slots);
 }
 
 async function getProtectedRecurringAppointmentIds(appointmentIds: string[]) {
@@ -276,7 +250,7 @@ export async function removeRecurringAppointmentOccurrence(appointmentId: string
   return { appointmentId: deleted.id, recurringBookingId: appointment.recurring_booking_id };
 }
 
-export async function removeRecurringBookingSeries(seriesId: string) {
+export async function removeRecurringBookingSeries(seriesId: string, source: "admin" | "customer") {
   const admin = createAdminClient();
   const { data: series, error: seriesError } = await admin.from("recurring_bookings").select("*").eq("id", seriesId).maybeSingle();
   if (seriesError || !series) throw new Error("Recurring booking not found.");
@@ -284,13 +258,7 @@ export async function removeRecurringBookingSeries(seriesId: string) {
   const preview = await previewRecurringBookingRemoval(seriesId);
   const { removableIds, protectedIds } = await getRecurringRemovalCandidates(seriesId);
   const now = new Date().toISOString();
-  const { data: disabledSeries, error: disableError } = await admin
-    .from("recurring_bookings")
-    .update({ is_active: false, status: "cancelled", cancelled_at: now, updated_at: now })
-    .eq("id", seriesId)
-    .select("id")
-    .maybeSingle();
-  if (disableError || !disabledSeries) throw new Error("Unable to deactivate the recurring booking.");
+  await applySeries(seriesId, "cancelled", source);
   if (removableIds.length) {
     const { error: deleteError } = await admin.from("appointments").delete().in("id", removableIds);
     if (deleteError) throw new Error("The series was stopped, but its future appointments could not all be removed.");
@@ -333,7 +301,7 @@ export async function getRecurringBookings(customerId?: string, ids?: string[]) 
   const customerNames = new Map((customers ?? []).map((row) => [row.id, row.full_name]));
   const nextBySeries = new Map<string, string>();
   for (const appointment of appointments ?? []) if (appointment.recurring_booking_id && !nextBySeries.has(appointment.recurring_booking_id)) nextBySeries.set(appointment.recurring_booking_id, appointment.start_at);
-  return rows.map((row) => ({ ...row, service_name: serviceNames.get(row.service_id) ?? "Service", customer_name: customerNames.get(row.customer_id) ?? "Customer", next_appointment_at: nextBySeries.get(row.id) ?? null }));
+  return rows.map((row) => ({ ...row, weekday: row.weekday || 7, service_name: serviceNames.get(row.service_id) ?? "Service", customer_name: customerNames.get(row.customer_id) ?? "Customer", next_appointment_at: nextBySeries.get(row.id) ?? null }));
 }
 
 export async function getRecurringBookingPage(customerId: string | undefined, request: import("@/lib/pagination").PageRequest, history: boolean) {

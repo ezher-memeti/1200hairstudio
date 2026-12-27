@@ -87,14 +87,20 @@ export function isActiveManagedAppointment(appointment: Pick<AppointmentRecord,"
 }
 
 export async function resolveManagedAppointment(token: string) {
-  if (!isValidManagementToken(token)) {
+  if (!isValidManagementToken(token) && !/^[A-Za-z0-9_-]{22}$/.test(token)) {
     return null;
   }
 
   const supabase = createAdminClient();
   let query = supabase.from("appointments").select("*");
   const hash = hashManagementToken(token);
-  if (/^s1_[A-Za-z0-9_-]{43}$/.test(token)) {
+  if (/^[A-Za-z0-9_-]{22}$/.test(token)) {
+    const {data:binding,error}=await supabase.from("sms_queue").select("appointment_id,management_primary_hash")
+      .eq("preference_hash",hash).eq("is_test",false).not("dispatch_at","is",null)
+      .gte("dispatch_at",new Date(Date.now()-90*86400000).toISOString()).maybeSingle();
+    if(error || !binding?.appointment_id || !binding.management_primary_hash)return null;
+    query=query.eq("id",binding.appointment_id).eq("manage_token_hash",binding.management_primary_hash);
+  } else if (/^s1_[A-Za-z0-9_-]{43}$/.test(token)) {
     const { data: binding, error } = await supabase
       .from("sms_queue")
       .select("appointment_id,management_primary_hash")

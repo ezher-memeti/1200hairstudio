@@ -18,6 +18,7 @@ export type CustomerRecord = {
 export type AdminCustomerType = "registered" | "guest";
 
 export type AdminCustomerAppointment = {
+  outstanding?: number;
   id: string;
   service_id: string;
   service_name: string;
